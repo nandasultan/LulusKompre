@@ -619,16 +619,22 @@
     }
 
     let state = loadState();
+    async function syncStateToCloudNow() {
+      if (!supabaseClient || !currentAuthUser) return;
+      const { error } = await supabaseClient
+        .from('user_app_state')
+        .upsert({ user_id: currentAuthUser.id, state, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      if (error) {
+        console.warn('Gagal sinkron ke Supabase:', error.message);
+        showToast('Gagal simpan ke Supabase: ' + error.message, 'error');
+      }
+    }
+
     function saveState() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       if (supabaseClient && currentAuthUser) {
         clearTimeout(syncTimeout);
-        syncTimeout = setTimeout(async () => {
-          const { error } = await supabaseClient
-            .from('user_app_state')
-            .upsert({ user_id: currentAuthUser.id, state, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
-          if (error) console.warn('Gagal sinkron ke Supabase:', error.message);
-        }, 600);
+        syncTimeout = setTimeout(() => { syncStateToCloudNow(); }, 150);
       }
     }
 
@@ -1882,7 +1888,11 @@
     document.getElementById('role-switcher').onchange = (e) => { state.currentUser.role = e.target.value; saveState(); showToast(`Mode akses diubah ke ${isOwner() ? 'Pengelola Konten' : 'Pengguna Umum'}`, 'info'); render(); };
 
     document.getElementById('btn-logout').onclick = async () => {
-      if (supabaseClient && currentAuthUser) { await supabaseClient.auth.signOut(); currentAuthUser = null; }
+      if (supabaseClient && currentAuthUser) {
+        await syncStateToCloudNow();
+        await supabaseClient.auth.signOut();
+        currentAuthUser = null;
+      }
       document.getElementById('auth-screen').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
     };
@@ -1937,15 +1947,19 @@
       if (supabaseClient) {
         const { data, error } = await supabaseClient.auth.signUp({ email, password: p1, options: { data: { name } } });
         if (error) { showToast('Daftar gagal: ' + error.message, 'error'); return; }
-        if (data.user) {
-          currentAuthUser = data.user;
-          state.currentUser.name = name;
-          state.currentUser.email = email;
-          state.currentUser.role = 'student';
-          saveState();
+        if (!data.session) {
+          showToast('Akun terdaftar! Cek email untuk konfirmasi atau matikan "Confirm email" di Supabase.', 'warn');
+          return;
         }
+        currentAuthUser = data.user;
+        state.currentUser.id = data.user.id;
+        state.currentUser.name = name;
+        state.currentUser.email = email;
+        state.currentUser.role = 'student';
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        await syncStateToCloudNow();
         document.getElementById('auth-screen').classList.add('hidden');
-        showToast('Akun cloud berhasil dibuat!');
+        showToast('Akun cloud berhasil dibuat & tersimpan di Supabase!');
         render();
         return;
       }
