@@ -66,14 +66,19 @@
         <button id="auth-tab-register" type="button" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition">Daftar Akun</button>
       </div>
 
-      <form id="auth-form-login" class="space-y-4">
+      <form id="auth-form-login" novalidate class="space-y-4">
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1.5">Email</label>
           <input type="email" id="login-email" placeholder="nama@email.com" value="" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+          <p id="login-email-error" class="hidden text-[11px] font-medium text-rose-600 mt-1"></p>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
           <input type="password" id="login-password" placeholder="Masukkan password" value="" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500" />
+          <p id="login-password-error" class="hidden text-[11px] font-medium text-rose-600 mt-1"></p>
+        </div>
+        <div class="flex justify-end -mt-1">
+          <button type="button" id="btn-forgot-password" onclick="openForgotPasswordModal()" class="text-xs font-semibold text-brand-700 hover:text-brand-800 hover:underline">Lupa Password?</button>
         </div>
         <button type="submit" class="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition shadow-sm">Masuk ke Dashboard</button>
         <div class="relative py-2 flex items-center">
@@ -106,7 +111,6 @@
         </div>
         <button type="submit" class="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition">Buat Akun Baru</button>
       </form>
-      <p class="text-[11px] text-slate-400 text-center mt-5">Hubungkan SUPABASE_URL &amp; SUPABASE_ANON_KEY di dalam kode untuk sinkronisasi cloud.</p>
     </div>
   </div>
 
@@ -173,7 +177,7 @@
 
       <!-- Role Simulator Card & User -->
       <div class="p-3 border-t border-slate-100 space-y-2.5 shrink-0">
-        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+        <div id="role-switcher-card" class="hidden bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
           <div class="flex items-center justify-between mb-1.5">
             <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Mode Akses</span>
             <span id="role-badge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-brand-100 text-brand-800">Pengelola</span>
@@ -231,7 +235,7 @@
   </div>
 
   <!-- Generic Modal Container -->
-  <div id="modal-root" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px] overflow-y-auto">
+  <div id="modal-root" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px] overflow-y-auto">
     <div id="modal-box" class="bg-white w-full max-w-2xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-auto animate-in max-h-[90vh] flex flex-col">
       <!-- Populated dynamically -->
     </div>
@@ -654,9 +658,10 @@
     let state = loadState();
     async function syncStateToCloudNow() {
       if (!supabaseClient || !currentAuthUser) return;
+      const userName = state.currentUser?.name || '';
       const { error } = await supabaseClient
         .from('user_app_state')
-        .upsert({ user_id: currentAuthUser.id, state, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+        .upsert({ user_id: currentAuthUser.id, name: userName, state, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
       if (error) {
         console.warn('Gagal sinkron ke Supabase:', error.message);
         showToast('Gagal simpan ke Supabase: ' + error.message, 'error');
@@ -816,6 +821,8 @@
       document.getElementById('sidebar-username').textContent = user.name;
       document.getElementById('sidebar-email').textContent = user.email;
       document.getElementById('role-switcher').value = user.role;
+      const roleCard = document.getElementById('role-switcher-card');
+      if (roleCard) roleCard.classList.toggle('hidden', !isOwner());
       const rb = document.getElementById('role-badge');
       rb.textContent = isOwner() ? 'Pengelola' : 'Umum';
       rb.className = isOwner()
@@ -1821,53 +1828,158 @@
       const remainingSec = Math.max(0, Math.floor((act.deadlineAt - Date.now()) / 1000));
       const navGridHtml = to.questionIds.map((id, i) => {
         let cls = act.doubts[id] ? 'bg-amber-400 text-amber-950' : act.answers[id] ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-700';
-        if (i === act.currentIdx) cls += ' ring-2 ring-brand-600';
-        return `<button type="button" onclick="state.activeTryout.currentIdx=${i};saveState();render();" class="h-10 rounded-xl border text-xs font-bold ${cls}">${i + 1}</button>`;
+        if (i === act.currentIdx) cls += ' ring-2 ring-brand-600 ring-offset-1';
+        return `<button type="button" onclick="state.activeTryout.currentIdx=${i};tryoutNavOpenMobile=false;saveState();render();" class="h-10 rounded-xl border border-transparent text-xs font-bold transition ${cls}">${i + 1}</button>`;
       }).join('');
+
       main.innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-in">
           <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-col space-y-5">
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div><div class="text-[11px] font-semibold text-slate-500">${esc(to.title)}</div><div class="text-sm font-bold text-slate-900">Soal ${act.currentIdx + 1} / ${to.questionIds.length}</div></div>
-              <div id="to-timer-display" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white font-mono text-sm font-bold">${formatDuration(remainingSec)}</div>
+              <div>
+                <div class="text-[11px] font-semibold text-slate-500">${esc(to.title)}</div>
+                <div class="text-sm font-bold text-slate-900">Soal Nomor ${act.currentIdx + 1} dari ${to.questionIds.length}</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <div id="to-timer-display" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white font-mono text-sm font-bold">${formatDuration(remainingSec)}</div>
+                <button type="button" onclick="tryoutNavOpenMobile=!tryoutNavOpenMobile;render();" class="lg:hidden px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold">Nomor</button>
+              </div>
             </div>
             <p class="text-sm sm:text-base text-slate-900 leading-relaxed font-medium">${esc(q.stem)}</p>
             <div class="space-y-2.5 flex-1">
-              ${q.options.map(opt => `<button type="button" onclick="setTryOutAnswer('${q.id}','${opt.key}')" class="w-full p-3.5 rounded-xl border text-left flex items-start gap-3 transition ${chosen === opt.key ? 'border-emerald-500 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500' : 'border-slate-200 hover:border-brand-400 bg-white'}"><span class="w-6 h-6 rounded-lg ${chosen === opt.key ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'} text-xs font-bold flex items-center justify-center shrink-0">${opt.key}</span><span class="text-sm">${esc(opt.text)}</span></button>`).join('')}
+              ${q.options.map(opt => `
+                <button type="button" onclick="setTryOutAnswer('${q.id}','${opt.key}')" class="w-full p-3.5 rounded-xl border text-left flex items-start gap-3 transition ${chosen === opt.key ? 'border-emerald-500 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500' : 'border-slate-200 hover:border-brand-400 bg-white'}">
+                  <span class="w-6 h-6 rounded-lg ${chosen === opt.key ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'} text-xs font-bold flex items-center justify-center shrink-0">${opt.key}</span>
+                  <span class="text-sm">${esc(opt.text)}</span>
+                </button>
+              `).join('')}
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-100">
-              <button type="button" ${act.currentIdx === 0 ? 'disabled' : ''} onclick="state.activeTryout.currentIdx--;saveState();render();" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold disabled:opacity-40">Sebelumnya</button>
-              <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border cursor-pointer text-xs font-semibold ${isDoubt ? 'bg-amber-100 border-amber-400' : 'bg-white border-slate-200'}"><input type="checkbox" ${isDoubt ? 'checked' : ''} onchange="toggleTryOutDoubt('${q.id}')" class="w-4 h-4 accent-amber-500" />Ragu-ragu</label>
-              ${act.currentIdx < to.questionIds.length - 1 ? `<button type="button" onclick="state.activeTryout.currentIdx++;saveState();render();" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold">Berikutnya</button>` : `<button type="button" onclick="submitTryOut()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Selesai</button>`}
+              <button type="button" ${act.currentIdx === 0 ? 'disabled' : ''} onclick="state.activeTryout.currentIdx--;saveState();render();" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 disabled:opacity-40">Sebelumnya</button>
+              <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border cursor-pointer text-xs font-semibold transition ${isDoubt ? 'bg-amber-100 border-amber-400 text-amber-900' : 'bg-white border-slate-200 text-slate-600'}">
+                <input type="checkbox" ${isDoubt ? 'checked' : ''} onchange="toggleTryOutDoubt('${q.id}')" class="w-4 h-4 accent-amber-500" />
+                Tandai Ragu-ragu
+              </label>
+              ${act.currentIdx < to.questionIds.length - 1 ? `
+                <button type="button" onclick="state.activeTryout.currentIdx++;saveState();render();" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Berikutnya</button>
+              ` : `
+                <button type="button" onclick="openConfirmFinishTryOut()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Selesai</button>
+              `}
             </div>
           </div>
-          <div class="lg:col-span-4"><div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4"><h4 class="text-xs font-bold text-slate-800 uppercase">Navigasi Nomor</h4><div class="grid grid-cols-5 gap-2">${navGridHtml}</div><button type="button" onclick="submitTryOut()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Akhiri Try Out</button></div></div>
+          <div class="lg:col-span-4 ${tryoutNavOpenMobile ? 'block' : 'hidden lg:block'}">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 sticky top-20 space-y-4">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Navigasi Nomor Soal</h4>
+                <span class="text-[11px] font-semibold text-emerald-600">${Object.keys(act.answers).length}/${to.questionIds.length} terjawab</span>
+              </div>
+              <div class="grid grid-cols-5 gap-2">${navGridHtml}</div>
+              <button type="button" onclick="openConfirmFinishTryOut()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Akhiri Try Out</button>
+            </div>
+          </div>
         </div>
       `;
     }
 
-    window.setTryOutAnswer = function(qId, key) { if (!state.activeTryout) return; state.activeTryout.answers[qId] = key; saveState(); render(); };
-    window.toggleTryOutDoubt = function(qId) { if (!state.activeTryout) return; state.activeTryout.doubts[qId] = !state.activeTryout.doubts[qId]; saveState(); render(); };
+    window.setTryOutAnswer = function(qId, key) {
+      if (!state.activeTryout) return;
+      state.activeTryout.answers[qId] = key;
+      saveState();
+      render();
+    };
+    window.toggleTryOutDoubt = function(qId) {
+      if (!state.activeTryout) return;
+      state.activeTryout.doubts[qId] = !state.activeTryout.doubts[qId];
+      saveState();
+      render();
+    };
+    window.openConfirmFinishTryOut = function() {
+      const act = state.activeTryout;
+      const to = state.tryouts.find(x => x.id === act.tryoutId);
+      const unanswered = to.questionIds.length - Object.keys(act.answers).length;
+      openModal(`
+        <div class="p-6 text-center space-y-4">
+          <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto"><i data-lucide="alert-triangle" class="w-6 h-6"></i></div>
+          <h3 class="text-base font-bold text-slate-900">Akhiri Try Out Sekarang?</h3>
+          <p class="text-xs text-slate-600">${unanswered > 0 ? `Masih ada <strong>${unanswered} soal</strong> belum dijawab dan akan dinilai nol.` : 'Seluruh soal sudah Anda jawab.'} Setelah diakhiri, jawaban tidak dapat diubah.</p>
+          <div class="flex justify-center gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700">Kembali</button>
+            <button type="button" onclick="closeModal();submitTryOut();" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Ya, Akhiri</button>
+          </div>
+        </div>
+      `, 'max-w-sm');
+    };
     window.submitTryOut = function(auto = false) {
-      const act = state.activeTryout; if (!act) return;
+      const act = state.activeTryout;
+      if (!act) return;
       const to = state.tryouts.find(x => x.id === act.tryoutId);
       let correct = 0, wrong = 0, unanswered = 0;
-      to.questionIds.forEach(id => { const ans = act.answers[id]; if (!ans) unanswered++; else if (ans === getQuestion(id)?.answer) correct++; else wrong++; });
-      const total = to.questionIds.length; const score = Math.round((correct / total) * 100);
-      const attempt = { id: 'ta-' + Date.now(), tryoutId: to.id, date: offsetDateStr(0), total, correct, wrong, unanswered, score, durationSec: Math.min(act.durationSec, Math.max(1, Math.round((Date.now() - act.startedAt) / 1000))), answers: { ...act.answers } };
-      state.tryoutAttempts.push(attempt); state.activeTryout = null; tryoutResultAttemptId = attempt.id; saveState();
-      showToast(auto ? 'Waktu habis! Try Out diselesaikan.' : `Try Out selesai! Nilai Anda: ${score}%`, auto ? 'warn' : 'success'); render();
+      to.questionIds.forEach(id => {
+        const ans = act.answers[id];
+        if (!ans) unanswered++;
+        else if (ans === getQuestion(id)?.answer) correct++;
+        else wrong++;
+      });
+      const total = to.questionIds.length;
+      const score = Math.round((correct / total) * 100);
+      const durationSec = Math.min(act.durationSec, Math.max(1, Math.round((Date.now() - act.startedAt) / 1000)));
+      const attempt = {
+        id: 'ta-' + Date.now(), tryoutId: to.id, date: offsetDateStr(0),
+        total, correct, wrong, unanswered, score, durationSec,
+        answers: { ...act.answers }
+      };
+      state.tryoutAttempts.push(attempt);
+      state.activeTryout = null;
+      tryoutResultAttemptId = attempt.id;
+      saveState();
+      showToast(auto ? 'Waktu habis! Try Out otomatis diselesaikan.' : `Try Out selesai! Nilai Anda: ${score}%`, auto ? 'warn' : 'success');
+      render();
     };
 
     function renderTryOutResult(main, attemptId) {
-      const a = state.tryoutAttempts.find(x => x.id === attemptId); if (!a) { tryoutResultAttemptId = null; render(); return; }
+      const a = state.tryoutAttempts.find(x => x.id === attemptId);
+      if (!a) { tryoutResultAttemptId = null; render(); return; }
       const to = state.tryouts.find(x => x.id === a.tryoutId);
       main.innerHTML = `
         <div class="max-w-4xl mx-auto space-y-6 animate-in">
-          <button type="button" onclick="tryoutResultAttemptId=null;render();" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600"><i data-lucide="arrow-left" class="w-4 h-4"></i>Kembali</button>
-          <div class="bg-white rounded-2xl border border-slate-200 p-6"><h3 class="text-xl font-bold text-slate-900">Hasil: ${esc(to?.title || 'Try Out')}</h3><div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4"><div class="p-3 rounded-xl bg-brand-50"><div class="text-[10px]">Skor</div><div class="text-2xl font-extrabold text-brand-800">${a.score}%</div></div><div class="p-3 rounded-xl bg-emerald-50"><div class="text-[10px]">Benar</div><div class="text-2xl font-extrabold text-emerald-800">${a.correct}</div></div><div class="p-3 rounded-xl bg-rose-50"><div class="text-[10px]">Salah</div><div class="text-2xl font-extrabold text-rose-800">${a.wrong}</div></div><div class="p-3 rounded-xl bg-slate-50"><div class="text-[10px]">Kosong</div><div class="text-2xl font-extrabold text-slate-700">${a.unanswered}</div></div></div></div>
+          <button type="button" onclick="tryoutResultAttemptId=null;render();" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>Kembali ke Daftar Try Out
+          </button>
+          <div class="bg-white rounded-2xl border border-slate-200 p-6">
+            <div class="text-xs font-semibold text-brand-700">${esc(to?.title || 'Try Out')}</div>
+            <h3 class="text-xl font-bold text-slate-900 mt-1">Hasil & Pembahasan Lengkap</h3>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
+              <div class="p-3.5 rounded-xl bg-brand-50 border border-brand-100"><div class="text-[10px] font-semibold text-brand-700">Skor Akhir</div><div class="text-2xl font-extrabold text-brand-800">${a.score}%</div></div>
+              <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-100"><div class="text-[10px] font-semibold text-emerald-700">Benar</div><div class="text-2xl font-extrabold text-emerald-800">${a.correct}</div></div>
+              <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-100"><div class="text-[10px] font-semibold text-rose-700">Salah</div><div class="text-2xl font-extrabold text-rose-800">${a.wrong}</div></div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-semibold text-slate-500">Tidak Dijawab</div><div class="text-2xl font-extrabold text-slate-700">${a.unanswered}</div></div>
+              <div class="col-span-2 sm:col-span-1 p-3.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] font-semibold text-slate-500">Waktu</div><div class="text-lg font-extrabold text-slate-800 mt-1">${formatDuration(a.durationSec)}</div></div>
+            </div>
+          </div>
           <div class="space-y-4">
-            ${(to?.questionIds || []).map((id, idx) => { const q = getQuestion(id); const uAns = a.answers[id] || null; const ok = uAns === q.answer; return `<div class="bg-white rounded-2xl border ${ok ? 'border-emerald-200' : 'border-rose-200'} p-5 space-y-2"><div class="flex justify-between text-xs font-bold"><span>Soal #${idx + 1}</span><span class="${ok ? 'text-emerald-700' : 'text-rose-700'}">${ok ? 'Benar' : 'Salah'}</span></div><p class="text-sm text-slate-900">${esc(q.stem)}</p><div class="text-xs text-slate-700">Jawaban Anda: <strong>${uAns || '-'}</strong> · Kunci: <strong>${q.answer}</strong></div><div class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl">${esc(q.explanation)}</div></div>`; }).join('')}
+            ${(to?.questionIds || []).map((id, idx) => {
+              const q = getQuestion(id);
+              const uAns = a.answers[id] || null;
+              const ok = uAns === q.answer;
+              return `
+                <div class="bg-white rounded-2xl border ${ok ? 'border-emerald-200' : 'border-rose-200'} p-5 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-800">Soal #${idx + 1}</span>
+                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${ok ? 'Benar' : uAns ? 'Salah' : 'Tidak Dijawab'}</span>
+                  </div>
+                  <p class="text-sm text-slate-900 leading-relaxed">${esc(q.stem)}</p>
+                  <div class="flex flex-wrap gap-3 text-xs">
+                    <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">Jawaban Anda: <strong>${uAns || '-'}</strong></span>
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800">Kunci Jawaban: <strong>${q.answer}</strong></span>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-700 leading-relaxed space-y-1.5">
+                    <div><strong>Penjelasan:</strong> ${esc(q.explanation)}</div>
+                    <div><strong>Referensi:</strong> ${esc(q.reference)}</div>
+                    <div><strong>Kata kunci:</strong> <span class="text-brand-700 font-medium">${esc(q.keywords)}</span></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
           </div>
         </div>
       `;
@@ -1880,22 +1992,119 @@
           <div class="bg-white rounded-2xl border border-slate-200 p-6">
             <h3 class="text-sm font-bold text-slate-900 mb-4">Profil Pengguna</h3>
             <form id="form-profile" class="space-y-4">
-              <div><label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label><input id="prof-name" type="text" value="${esc(u.name)}" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" /></div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Email</label><input type="email" value="${esc(u.email)}" disabled class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-500" /></div>
-                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Zona Waktu</label><select id="prof-tz" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"><option value="WIB (UTC+7)" ${u.timezone.includes('WIB') ? 'selected' : ''}>WIB (UTC+7)</option><option value="WITA (UTC+8)" ${u.timezone.includes('WITA') ? 'selected' : ''}>WITA (UTC+8)</option><option value="WIT (UTC+9)" ${u.timezone.includes('WIT') ? 'selected' : ''}>WIT (UTC+9)</option></select></div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+                <input id="prof-name" type="text" value="${esc(u.name)}" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-brand-500" />
               </div>
-              <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan Perubahan</button>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+                  <input type="email" value="${esc(u.email)}" disabled class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Zona Waktu</label>
+                  <select id="prof-tz" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">
+                    <option value="WIB (UTC+7)" ${u.timezone.includes('WIB') ? 'selected' : ''}>WIB (UTC+7)</option>
+                    <option value="WITA (UTC+8)" ${u.timezone.includes('WITA') ? 'selected' : ''}>WITA (UTC+8)</option>
+                    <option value="WIT (UTC+9)" ${u.timezone.includes('WIT') ? 'selected' : ''}>WIT (UTC+9)</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Simpan Perubahan</button>
             </form>
           </div>
-          <div class="bg-white rounded-2xl border border-slate-200 p-6 flex items-center justify-between gap-4">
-            <div><h4 class="text-sm font-bold text-slate-900">Reset Data Simulasi</h4><p class="text-xs text-slate-500 mt-0.5">Kembalikan seluruh data contoh ke kondisi awal.</p></div>
-            <button type="button" id="btn-reset-data" class="px-4 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold shrink-0">Reset Data</button>
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h4 class="text-sm font-bold text-slate-900">Reset Data Belajar</h4>
+              <p class="text-xs text-slate-500 mt-0.5">Hapus seluruh progres, jadwal, catatan, dan riwayat ujian Anda, atau kembalikan ke data simulasi awal.</p>
+            </div>
+            <button type="button" id="btn-reset-data" class="px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold shrink-0 transition">Reset Data</button>
           </div>
         </div>
       `;
       document.getElementById('form-profile').onsubmit = (e) => { e.preventDefault(); state.currentUser.name = document.getElementById('prof-name').value.trim(); state.currentUser.timezone = document.getElementById('prof-tz').value; saveState(); showToast('Profil diperbarui'); render(); };
-      document.getElementById('btn-reset-data').onclick = () => { state = createDefaultState(); saveState(); showToast('Data direset ke awal', 'info'); navigate('dashboard'); };
+      document.getElementById('btn-reset-data').onclick = () => { openResetDataModal(); };
+    }
+
+    function openResetDataModal() {
+      openModal(`
+        <div class="p-6 text-center space-y-4">
+          <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+            <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Yakin ingin mereset data?</h3>
+            <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+              Pilih jenis reset di bawah ini. Tindakan ini akan menimpa progres, jadwal, catatan, referensi, serta riwayat latihan &amp; try out akun Anda saat ini.
+            </p>
+          </div>
+          <div class="space-y-2 pt-1">
+            <button type="button" id="btn-confirm-reset-clean" class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">
+              Ya, Reset Bersih (Progres 0% &amp; Jadwal Kosong)
+            </button>
+            <button type="button" id="btn-confirm-reset-sim" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition">
+              Reset ke Data Simulasi (Data Contoh Awal)
+            </button>
+            <button type="button" onclick="closeModal()" class="w-full py-2 px-4 rounded-xl text-slate-500 hover:bg-slate-50 text-xs font-semibold transition">
+              Batal
+            </button>
+          </div>
+        </div>
+      `, 'max-w-sm');
+
+      document.getElementById('btn-confirm-reset-clean').onclick = async () => {
+        const u = state.currentUser;
+        state = createCleanUserState(u.id, u.name, u.email, u.role);
+        state.currentUser.timezone = u.timezone || 'WITA (UTC+8)';
+        saveState();
+        if (supabaseClient && currentAuthUser) await syncStateToCloudNow();
+        closeModal();
+        showToast('Seluruh progres & jadwal berhasil direset bersih (0%)', 'info');
+        navigate('dashboard');
+      };
+
+      document.getElementById('btn-confirm-reset-sim').onclick = async () => {
+        const u = state.currentUser;
+        state = createDefaultState();
+        state.currentUser.id = u.id;
+        state.currentUser.name = u.name;
+        state.currentUser.email = u.email;
+        state.currentUser.role = u.role;
+        state.currentUser.timezone = u.timezone || 'WITA (UTC+8)';
+        saveState();
+        if (supabaseClient && currentAuthUser) await syncStateToCloudNow();
+        closeModal();
+        showToast('Data berhasil dikembalikan ke simulasi awal', 'info');
+        navigate('dashboard');
+      };
+    }
+
+    function clearAuthForms() {
+      const loginForm = document.getElementById('auth-form-login');
+      const regForm = document.getElementById('auth-form-register');
+      if (loginForm) loginForm.reset();
+      if (regForm) regForm.reset();
+      ['login-email', 'login-password', 'reg-name', 'reg-email', 'reg-pass', 'reg-pass-confirm'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      clearLoginErrors();
+    }
+
+    function clearLoginErrors() {
+      const emailErr = document.getElementById('login-email-error');
+      const passErr = document.getElementById('login-password-error');
+      if (emailErr) { emailErr.textContent = ''; emailErr.classList.add('hidden'); }
+      if (passErr) { passErr.textContent = ''; passErr.classList.add('hidden'); }
+      document.getElementById('login-email')?.classList.remove('border-rose-400');
+      document.getElementById('login-password')?.classList.remove('border-rose-400');
+    }
+
+    function setLoginError(fieldId, msg) {
+      const input = document.getElementById(fieldId);
+      const errEl = document.getElementById(fieldId + '-error');
+      if (input) input.classList.add('border-rose-400');
+      if (errEl) { errEl.textContent = msg; errEl.classList.remove('hidden'); }
     }
 
     function startGlobalTimer() {
@@ -1926,6 +2135,7 @@
         await supabaseClient.auth.signOut();
         currentAuthUser = null;
       }
+      clearAuthForms();
       document.getElementById('auth-screen').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
     };
@@ -1943,19 +2153,39 @@
     };
     document.getElementById('auth-form-login').onsubmit = async (e) => {
       e.preventDefault();
+      clearLoginErrors();
       const email = document.getElementById('login-email').value.trim();
       const password = document.getElementById('login-password').value;
+      let hasError = false;
+      if (!email) {
+        setLoginError('login-email', 'Email wajib diisi.');
+        hasError = true;
+      }
+      if (!password) {
+        setLoginError('login-password', 'Password wajib diisi.');
+        hasError = true;
+      }
+      if (hasError) return;
+
       if (supabaseClient) {
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-        if (error) { showToast('Login gagal: ' + error.message, 'error'); return; }
+        if (error) {
+          const msg = error.message.toLowerCase().includes('invalid login credentials')
+            ? 'Email atau password salah.'
+            : error.message;
+          setLoginError('login-password', msg);
+          return;
+        }
         currentAuthUser = data.user;
         await loadCloudState(data.user);
+        clearAuthForms();
         document.getElementById('auth-screen').classList.add('hidden');
         showToast('Berhasil masuk & tersinkron ke Supabase');
         return;
       }
       state.currentUser.email = email;
       saveState();
+      clearAuthForms();
       document.getElementById('auth-screen').classList.add('hidden');
       showToast('Berhasil masuk ke Menuju Kompre (mode lokal)');
       render();
@@ -1969,6 +2199,45 @@
       document.getElementById('auth-screen').classList.add('hidden');
       showToast('Masuk menggunakan akun Google (simulasi)');
       render();
+    };
+    window.openForgotPasswordModal = function() {
+      const prefillEmail = (document.getElementById('login-email')?.value || '').trim();
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">Reset Password</h3>
+          <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="form-forgot-password" class="p-5 space-y-4">
+          <p class="text-xs text-slate-600 leading-relaxed">Masukkan email akun Anda. Kami akan mengirimkan tautan untuk membuat password baru melalui email.</p>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Email Terdaftar</label>
+            <input type="email" id="forgot-email" value="${esc(prefillEmail)}" placeholder="nama@email.com" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Kirim Tautan Reset</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+
+      document.getElementById('form-forgot-password').onsubmit = async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('forgot-email').value.trim();
+        if (!supabaseClient) {
+          closeModal();
+          showToast('Mode lokal: reset password hanya aktif saat terhubung ke Supabase.', 'info');
+          return;
+        }
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin + window.location.pathname
+        });
+        if (error) {
+          showToast('Gagal kirim reset password: ' + error.message, 'error');
+          return;
+        }
+        closeModal();
+        showToast('Tautan reset password telah dikirim ke ' + email, 'success');
+      };
     };
     document.getElementById('auth-form-register').onsubmit = async (e) => {
       e.preventDefault();
@@ -1989,6 +2258,7 @@
         state = createCleanUserState(data.user.id, name, email, 'student');
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         await syncStateToCloudNow();
+        clearAuthForms();
         document.getElementById('auth-screen').classList.add('hidden');
         showToast('Akun baru dibuat dengan progres & jadwal bersih!');
         render();
@@ -1996,6 +2266,7 @@
       }
       state = createCleanUserState('u-' + Date.now(), name, email, 'student');
       saveState();
+      clearAuthForms();
       document.getElementById('auth-screen').classList.add('hidden');
       showToast('Akun baru dibuat dengan progres & jadwal bersih (mode lokal)!');
       render();
@@ -2004,6 +2275,11 @@
     // Init
     (async function initApp() {
       if (supabaseClient) {
+        supabaseClient.auth.onAuthStateChange((event, session) => {
+          if (event === 'PASSWORD_RECOVERY') {
+            openNewPasswordModal();
+          }
+        });
         const { data: { session } } = await supabaseClient.auth.getSession();
         if (session?.user) {
           currentAuthUser = session.user;
@@ -2015,6 +2291,54 @@
       render();
       startGlobalTimer();
     })();
+
+    function openNewPasswordModal() {
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">Buat Password Baru</h3>
+          <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="form-new-password" class="p-5 space-y-4">
+          <p class="text-xs text-slate-600 leading-relaxed">Tautan reset berhasil diverifikasi. Silakan masukkan password baru untuk akun Anda.</p>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Password Baru</label>
+            <input type="password" id="new-pass-input" minlength="6" placeholder="Minimal 6 karakter" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Konfirmasi Password Baru</label>
+            <input type="password" id="new-pass-confirm" minlength="6" placeholder="Ulangi password baru" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <p id="new-pass-error" class="hidden text-[11px] font-medium text-rose-600"></p>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Simpan Password Baru</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+
+      document.getElementById('form-new-password').onsubmit = async (e) => {
+        e.preventDefault();
+        const p1 = document.getElementById('new-pass-input').value;
+        const p2 = document.getElementById('new-pass-confirm').value;
+        const errEl = document.getElementById('new-pass-error');
+        errEl.classList.add('hidden');
+        if (p1 !== p2) {
+          errEl.textContent = 'Konfirmasi password tidak cocok.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const { error } = await supabaseClient.auth.updateUser({ password: p1 });
+        if (error) {
+          errEl.textContent = error.message;
+          errEl.classList.remove('hidden');
+          return;
+        }
+        closeModal();
+        showToast('Password baru berhasil disimpan!');
+        document.getElementById('auth-screen').classList.add('hidden');
+        render();
+      };
+    }
   </script>
 </body>
 </html>
