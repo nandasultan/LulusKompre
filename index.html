@@ -522,6 +522,39 @@
       return `${y}-${m}-${day}`;
     }
 
+    // State bersih khusus untuk pendaftar / user baru (progres, catatan, jadwal, & riwayat kosong)
+    function createCleanUserState(userId, name, email, role = 'student') {
+      return {
+        currentUser: {
+          id: userId,
+          name: name || 'Mahasiswa',
+          email: email || '',
+          role,
+          timezone: 'WITA (UTC+8)',
+          googleCalendar: { connected: false, calendarName: 'Jadwal Belajar Kompre' }
+        },
+        examDates: [
+          { id: 'ex-1', name: 'UKNPDPD', date: '' },
+          { id: 'ex-2', name: 'AKTAPRO', date: '' },
+          { id: 'ex-3', name: 'KOMPRE UMY', date: '' }
+        ],
+        fields: INITIAL_FIELDS,
+        topics: INITIAL_TOPICS,
+        materials: INITIAL_MATERIALS,
+        progress: {},
+        notes: [],
+        references: [],
+        schedules: [],
+        banks: INITIAL_BANKS,
+        questions: INITIAL_QUESTIONS,
+        aiDrafts: [],
+        practiceAttempts: [],
+        tryouts: INITIAL_TRYOUTS,
+        tryoutAttempts: [],
+        activeTryout: null
+      };
+    }
+
     function createDefaultState() {
       const today = offsetDateStr(0);
       return {
@@ -1952,23 +1985,19 @@
           return;
         }
         currentAuthUser = data.user;
-        state.currentUser.id = data.user.id;
-        state.currentUser.name = name;
-        state.currentUser.email = email;
-        state.currentUser.role = 'student';
+        // Reset seluruh progres, catatan, jadwal, & riwayat untuk user baru
+        state = createCleanUserState(data.user.id, name, email, 'student');
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         await syncStateToCloudNow();
         document.getElementById('auth-screen').classList.add('hidden');
-        showToast('Akun cloud berhasil dibuat & tersimpan di Supabase!');
+        showToast('Akun baru dibuat dengan progres & jadwal bersih!');
         render();
         return;
       }
-      state.currentUser.name = name;
-      state.currentUser.email = email;
-      state.currentUser.role = 'student';
+      state = createCleanUserState('u-' + Date.now(), name, email, 'student');
       saveState();
       document.getElementById('auth-screen').classList.add('hidden');
-      showToast('Akun baru berhasil dibuat (mode lokal)!');
+      showToast('Akun baru dibuat dengan progres & jadwal bersih (mode lokal)!');
       render();
     };
 
