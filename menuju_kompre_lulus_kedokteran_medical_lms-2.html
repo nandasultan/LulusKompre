@@ -1,0 +1,151 @@
+<!-- ... existing code ... -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- Supabase JS SDK v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+<!-- ... existing code ... -->
+    const STORAGE_KEY = 'menuju_kompre_state_v1';
+
+    // === KONFIGURASI SUPABASE ===
+    // Ganti dengan Project URL dan anon public key dari Supabase Anda (Settings -> API)
+    const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const isSupabaseConfigured = SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('YOUR_PROJECT_ID') && SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY';
+    const supabaseClient = (isSupabaseConfigured && window.supabase)
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+    let currentAuthUser = null;
+    let syncTimeout = null;
+
+    // 17 Bidang Kedokteran sesuai SRS 3.4.1
+<!-- ... existing code ... -->
+    let state = loadState();
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      if (supabaseClient && currentAuthUser) {
+        clearTimeout(syncTimeout);
+        syncTimeout = setTimeout(async () => {
+          const { error } = await supabaseClient
+            .from('user_app_state')
+            .upsert({ user_id: currentAuthUser.id, state, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+          if (error) console.warn('Gagal sinkron ke Supabase:', error.message);
+        }, 600);
+      }
+    }
+
+    async function loadCloudState(user) {
+      if (!supabaseClient || !user) return;
+      const { data, error } = await supabaseClient
+        .from('user_app_state')
+        .select('state')
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (error) {
+        showToast('Gagal memuat data cloud: ' + error.message, 'warn');
+        return;
+      }
+      if (data && data.state && Object.keys(data.state).length > 0) {
+        state = { ...createDefaultState(), ...data.state };
+        state.currentUser.id = user.id;
+        state.currentUser.email = user.email || state.currentUser.email;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        showToast('Data tersinkron dari Supabase', 'info');
+      } else {
+        state.currentUser.id = user.id;
+        state.currentUser.email = user.email || state.currentUser.email;
+        saveState();
+      }
+      render();
+    }
+
+    // View & UI state
+<!-- ... existing code ... -->
+    // Auth bindings
+    document.getElementById('btn-logout').onclick = async () => {
+      if (supabaseClient && currentAuthUser) {
+        await supabaseClient.auth.signOut();
+        currentAuthUser = null;
+      }
+      document.getElementById('auth-screen').classList.remove('hidden');
+      lucide.createIcons();
+    };
+<!-- ... existing code ... -->
+    document.getElementById('auth-form-login').onsubmit = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      if (supabaseClient) {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) { showToast('Login gagal: ' + error.message, 'error'); return; }
+        currentAuthUser = data.user;
+        await loadCloudState(data.user);
+        document.getElementById('auth-screen').classList.add('hidden');
+        showToast('Berhasil masuk & tersinkron ke Supabase');
+        return;
+      }
+      state.currentUser.email = email;
+      saveState();
+      document.getElementById('auth-screen').classList.add('hidden');
+      showToast('Berhasil masuk ke Menuju Kompre (mode lokal)');
+      render();
+    };
+    document.getElementById('btn-google-signin').onclick = async () => {
+      if (supabaseClient) {
+        const { error } = await supabaseClient.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.href } });
+        if (error) showToast('Google Login gagal: ' + error.message, 'error');
+        return;
+      }
+      document.getElementById('auth-screen').classList.add('hidden');
+      showToast('Masuk menggunakan akun Google (simulasi)');
+      render();
+    };
+    document.getElementById('auth-form-register').onsubmit = async (e) => {
+      e.preventDefault();
+      const p1 = document.getElementById('reg-pass').value;
+      const p2 = document.getElementById('reg-pass-confirm').value;
+      if (p1 !== p2) { showToast('Konfirmasi password tidak cocok', 'error'); return; }
+      const name = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      if (supabaseClient) {
+        const { data, error } = await supabaseClient.auth.signUp({ email, password: p1, options: { data: { name } } });
+        if (error) { showToast('Daftar gagal: ' + error.message, 'error'); return; }
+        if (data.user) {
+          currentAuthUser = data.user;
+          state.currentUser.name = name;
+          state.currentUser.email = email;
+          state.currentUser.role = 'student';
+          saveState();
+        }
+        document.getElementById('auth-screen').classList.add('hidden');
+        showToast('Akun cloud berhasil dibuat! Cek email jika verifikasi aktif.');
+        render();
+        return;
+      }
+      state.currentUser.name = name;
+      state.currentUser.email = email;
+      state.currentUser.role = 'student';
+      saveState();
+      document.getElementById('auth-screen').classList.add('hidden');
+      showToast('Akun baru berhasil dibuat (mode lokal)!');
+      render();
+    };
+
+    // Init
+    (async function initApp() {
+      if (supabaseClient) {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (session?.user) {
+          currentAuthUser = session.user;
+          await loadCloudState(session.user);
+        } else {
+          document.getElementById('auth-screen').classList.remove('hidden');
+        }
+      }
+      render();
+      startGlobalTimer();
+    })();
+  </script>
+</body>
+</html>
