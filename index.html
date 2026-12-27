@@ -46,9 +46,9 @@
 <body class="antialiased selection:bg-brand-100 selection:text-brand-900">
 
   <!-- Toast Container -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-[90] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[110] flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
 
-  <!-- Auth Screen Overlay (Hidden by default so app opens rich; accessible via Logout) -->
+  <!-- Auth Screen Overlay -->
   <div id="auth-screen" class="hidden fixed inset-0 z-[80] bg-slate-50 flex items-center justify-center p-4 overflow-y-auto">
     <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-8 animate-in">
       <div class="flex items-center gap-3 mb-6">
@@ -258,6 +258,7 @@
       : null;
     let currentAuthUser = null;
     let syncTimeout = null;
+    let isPasswordRecoveryMode = false;
 
     // 17 Bidang Kedokteran sesuai SRS 3.4.1
     const INITIAL_FIELDS = [
@@ -757,7 +758,7 @@
       el.innerHTML = `<i data-lucide="${type === 'error' ? 'x-circle' : type === 'warn' ? 'alert-triangle' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i><span>${esc(msg)}</span>`;
       container.appendChild(el);
       if (window.lucide) lucide.createIcons({ nodes: [el] });
-      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.2s'; setTimeout(() => el.remove(), 220); }, 3200);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.2s'; setTimeout(() => el.remove(), 220); }, 3500);
     }
 
     function formatDuration(sec) {
@@ -785,9 +786,10 @@
       return Math.round((target - today) / (1000 * 60 * 60 * 24));
     }
 
-    function openModal(html, maxWidthClass = 'max-w-2xl') {
+    function openModal(html, maxWidthClass = 'max-w-2xl', allowBackdropClose = true) {
       const root = document.getElementById('modal-root');
       const box = document.getElementById('modal-box');
+      root.dataset.allowBackdropClose = allowBackdropClose ? 'true' : 'false';
       box.className = `bg-white w-full ${maxWidthClass} rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-auto animate-in max-h-[90vh] flex flex-col`;
       box.innerHTML = html;
       root.classList.remove('hidden');
@@ -795,12 +797,16 @@
     }
 
     function closeModal() {
-      document.getElementById('modal-root').classList.add('hidden');
+      const root = document.getElementById('modal-root');
+      root.classList.add('hidden');
+      root.dataset.allowBackdropClose = 'true';
       document.getElementById('modal-box').innerHTML = '';
     }
 
     document.getElementById('modal-root').addEventListener('click', (e) => {
-      if (e.target.id === 'modal-root') closeModal();
+      if (e.target.id === 'modal-root' && e.target.dataset.allowBackdropClose !== 'false') {
+        closeModal();
+      }
     });
 
     function destroyCharts() {
@@ -845,6 +851,33 @@
     function closeMobileSidebar() {
       document.getElementById('sidebar').classList.add('-translate-x-full');
       document.getElementById('sidebar-backdrop').classList.add('hidden');
+    }
+
+    function showAuthScreenLogin() {
+      document.getElementById('auth-form-login').classList.remove('hidden');
+      document.getElementById('auth-form-register').classList.add('hidden');
+      document.getElementById('auth-tab-login').className = 'flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition';
+      document.getElementById('auth-tab-register').className = 'flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-800 transition';
+      document.getElementById('auth-screen').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function cleanUrlAuthParams() {
+      try {
+        window.history.replaceState(null, '', window.location.pathname);
+      } catch (e) {}
+    }
+
+    function parseUrlAuthParams() {
+      const hashStr = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
+      const hashParams = new URLSearchParams(hashStr);
+      const searchParams = new URLSearchParams(window.location.search);
+      return {
+        type: hashParams.get('type') || searchParams.get('type') || '',
+        error: hashParams.get('error') || searchParams.get('error') || '',
+        errorCode: hashParams.get('error_code') || searchParams.get('error_code') || '',
+        errorDescription: hashParams.get('error_description') || searchParams.get('error_description') || ''
+      };
     }
 
     function render() {
@@ -2136,8 +2169,7 @@
         currentAuthUser = null;
       }
       clearAuthForms();
-      document.getElementById('auth-screen').classList.remove('hidden');
-      if (window.lucide) lucide.createIcons();
+      showAuthScreenLogin();
     };
     document.getElementById('auth-tab-login').onclick = () => {
       document.getElementById('auth-form-login').classList.remove('hidden');
@@ -2177,6 +2209,7 @@
           return;
         }
         currentAuthUser = data.user;
+        isPasswordRecoveryMode = false;
         await loadCloudState(data.user);
         clearAuthForms();
         document.getElementById('auth-screen').classList.add('hidden');
@@ -2254,7 +2287,6 @@
           return;
         }
         currentAuthUser = data.user;
-        // Reset seluruh progres, catatan, jadwal, & riwayat untuk user baru
         state = createCleanUserState(data.user.id, name, email, 'student');
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         await syncStateToCloudNow();
@@ -2275,28 +2307,105 @@
     // Init
     (async function initApp() {
       if (supabaseClient) {
+        const urlParams = parseUrlAuthParams();
+
+        // Deteksi jika tautan reset password sudah kedaluwarsa / sudah pernah dipakai
+        if (urlParams.error || urlParams.errorCode) {
+          showAuthScreenLogin();
+          cleanUrlAuthParams();
+          openModal(`
+            <div class="p-6 text-center space-y-4">
+              <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto">
+                <i data-lucide="link-2-off" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Tautan Tidak Valid / Kedaluwarsa</h3>
+                <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                  Tautan reset password ini sudah pernah digunakan atau masa berlakunya telah habis. Silakan masuk dengan password baru Anda atau kirim ulang tautan reset.
+                </p>
+              </div>
+              <button type="button" onclick="closeModal()" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
+                Kembali ke Login
+              </button>
+            </div>
+          `, 'max-w-sm');
+          render();
+          startGlobalTimer();
+          return;
+        }
+
+        // Deteksi awal mode recovery dari URL sebelum getSession() dipanggil
+        if (urlParams.type === 'recovery') {
+          isPasswordRecoveryMode = true;
+          showAuthScreenLogin();
+        }
+
         supabaseClient.auth.onAuthStateChange((event, session) => {
           if (event === 'PASSWORD_RECOVERY') {
+            isPasswordRecoveryMode = true;
+            currentAuthUser = null;
+            showAuthScreenLogin();
             openNewPasswordModal();
           }
         });
+
         const { data: { session } } = await supabaseClient.auth.getSession();
-        if (session?.user) {
+
+        // Jika sedang dalam mode recovery, JANGAN masuk ke dashboard!
+        if (isPasswordRecoveryMode) {
+          showAuthScreenLogin();
+          openNewPasswordModal();
+        } else if (session?.user) {
           currentAuthUser = session.user;
           await loadCloudState(session.user);
+          document.getElementById('auth-screen').classList.add('hidden');
         } else {
-          document.getElementById('auth-screen').classList.remove('hidden');
+          showAuthScreenLogin();
         }
       }
       render();
       startGlobalTimer();
     })();
 
+    async function cancelPasswordRecovery() {
+      isPasswordRecoveryMode = false;
+      currentAuthUser = null;
+      if (supabaseClient) {
+        try { await supabaseClient.auth.signOut(); } catch (e) {}
+      }
+      cleanUrlAuthParams();
+      clearAuthForms();
+      closeModal();
+      showAuthScreenLogin();
+    }
+
+    function openPasswordChangedSuccessModal() {
+      openModal(`
+        <div class="p-6 text-center space-y-4">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+            <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Password Berhasil Diganti</h3>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+              Password akun Anda telah berhasil diperbarui. Demi keamanan, silakan masuk kembali menggunakan password baru Anda.
+            </p>
+          </div>
+          <button type="button" onclick="closeModal()" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
+            Masuk ke Akun
+          </button>
+        </div>
+      `, 'max-w-sm', false);
+    }
+
     function openNewPasswordModal() {
+      // Pastikan auth screen selalu menutupi dashboard selama proses ganti password
+      showAuthScreenLogin();
+
       openModal(`
         <div class="p-5 border-b border-slate-100 flex items-center justify-between">
           <h3 class="text-base font-bold text-slate-900">Buat Password Baru</h3>
-          <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+          <button type="button" id="btn-close-new-pass" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
         <form id="form-new-password" class="p-5 space-y-4">
           <p class="text-xs text-slate-600 leading-relaxed">Tautan reset berhasil diverifikasi. Silakan masukkan password baru untuk akun Anda.</p>
@@ -2310,33 +2419,48 @@
           </div>
           <p id="new-pass-error" class="hidden text-[11px] font-medium text-rose-600"></p>
           <div class="flex justify-end gap-2 pt-1">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Simpan Password Baru</button>
+            <button type="button" id="btn-cancel-new-pass" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+            <button type="submit" id="btn-submit-new-pass" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Simpan Password Baru</button>
           </div>
         </form>
-      `, 'max-w-md');
+      `, 'max-w-md', false);
+
+      document.getElementById('btn-close-new-pass').onclick = cancelPasswordRecovery;
+      document.getElementById('btn-cancel-new-pass').onclick = cancelPasswordRecovery;
 
       document.getElementById('form-new-password').onsubmit = async (e) => {
         e.preventDefault();
         const p1 = document.getElementById('new-pass-input').value;
         const p2 = document.getElementById('new-pass-confirm').value;
         const errEl = document.getElementById('new-pass-error');
+        const submitBtn = document.getElementById('btn-submit-new-pass');
         errEl.classList.add('hidden');
         if (p1 !== p2) {
           errEl.textContent = 'Konfirmasi password tidak cocok.';
           errEl.classList.remove('hidden');
           return;
         }
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Menyimpan...';
+
         const { error } = await supabaseClient.auth.updateUser({ password: p1 });
         if (error) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Simpan Password Baru';
           errEl.textContent = error.message;
           errEl.classList.remove('hidden');
           return;
         }
+
+        // Logout dari sesi recovery agar user wajib login ulang dengan password baru
+        isPasswordRecoveryMode = false;
+        currentAuthUser = null;
+        try { await supabaseClient.auth.signOut(); } catch (err) {}
+        cleanUrlAuthParams();
+        clearAuthForms();
+        showAuthScreenLogin();
         closeModal();
-        showToast('Password baru berhasil disimpan!');
-        document.getElementById('auth-screen').classList.add('hidden');
-        render();
+        openPasswordChangedSuccessModal();
       };
     }
   </script>
