@@ -724,6 +724,7 @@
     function getQuestion(id) { return state.questions.find(q => q.id === id); }
     function getMaterialStatus(matId) { return state.progress[matId]?.status || 'Not Started'; }
     function isOwner() { return state.currentUser.role === 'owner'; }
+    function canSwitchRole() { return state.currentUser.originalRole === 'owner' || state.currentUser.role === 'owner'; }
 
     function statusBadge(status) {
       const map = {
@@ -828,7 +829,7 @@
       document.getElementById('sidebar-email').textContent = user.email;
       document.getElementById('role-switcher').value = user.role;
       const roleCard = document.getElementById('role-switcher-card');
-      if (roleCard) roleCard.classList.toggle('hidden', !isOwner());
+      if (roleCard) roleCard.classList.toggle('hidden', !canSwitchRole());
       const rb = document.getElementById('role-badge');
       rb.textContent = isOwner() ? 'Pengelola' : 'Umum';
       rb.className = isOwner()
@@ -2160,7 +2161,15 @@
     document.getElementById('sidebar-backdrop').onclick = closeMobileSidebar;
     document.getElementById('btn-quick-schedule').onclick = () => openAddScheduleModal(offsetDateStr(0));
     document.getElementById('active-tryout-banner').onclick = () => navigate('tryout');
-    document.getElementById('role-switcher').onchange = (e) => { state.currentUser.role = e.target.value; saveState(); showToast(`Mode akses diubah ke ${isOwner() ? 'Pengelola Konten' : 'Pengguna Umum'}`, 'info'); render(); };
+    document.getElementById('role-switcher').onchange = (e) => {
+      if (state.currentUser.role === 'owner' && !state.currentUser.originalRole) {
+        state.currentUser.originalRole = 'owner';
+      }
+      state.currentUser.role = e.target.value;
+      saveState();
+      showToast(`Mode akses diubah ke ${isOwner() ? 'Pengelola Konten' : 'Pengguna Umum'}`, 'info');
+      render();
+    };
 
     document.getElementById('btn-logout').onclick = async () => {
       if (supabaseClient && currentAuthUser) {
