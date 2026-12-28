@@ -23,14 +23,14 @@
           fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
           colors: {
             brand: {
-              50: '#f0fdfa',
-              100: '#ccfbf1',
-              200: '#99f6e4',
-              500: '#14b8a6',
-              600: '#0d9488',
-              700: '#0f766e',
-              800: '#115e59',
-              900: '#134e4a'
+              50: 'rgb(var(--brand-50) / <alpha-value>)',
+              100: 'rgb(var(--brand-100) / <alpha-value>)',
+              200: 'rgb(var(--brand-200) / <alpha-value>)',
+              500: 'rgb(var(--brand-500) / <alpha-value>)',
+              600: 'rgb(var(--brand-600) / <alpha-value>)',
+              700: 'rgb(var(--brand-700) / <alpha-value>)',
+              800: 'rgb(var(--brand-800) / <alpha-value>)',
+              900: 'rgb(var(--brand-900) / <alpha-value>)'
             }
           }
         }
@@ -38,13 +38,63 @@
     };
   </script>
   <style>
-    html, body { font-family: 'Inter', system-ui, sans-serif; background-color: #f6f8fa; color: #0f172a; }
+    :root, [data-theme="teal"] {
+      --brand-50: 240 253 250;
+      --brand-100: 204 251 241;
+      --brand-200: 153 246 228;
+      --brand-500: 20 184 166;
+      --brand-600: 13 148 136;
+      --brand-700: 15 118 110;
+      --brand-800: 17 94 89;
+      --brand-900: 19 78 74;
+      --app-bg: #f6f8fa;
+      --hero-gradient: linear-gradient(120deg, #0f766e 0%, #0d9488 55%, #14b8a6 100%);
+      --chart-bar: #0d9488;
+    }
+    [data-theme="blue"] {
+      --brand-50: 240 249 255;
+      --brand-100: 224 242 254;
+      --brand-200: 186 230 253;
+      --brand-500: 34 211 238;
+      --brand-600: 14 165 233;
+      --brand-700: 2 132 199;
+      --brand-800: 3 105 161;
+      --brand-900: 7 89 133;
+      --app-bg: #f0f9ff;
+      --hero-gradient: linear-gradient(125deg, #0284c7 0%, #0ea5e9 52%, #22d3ee 100%);
+      --chart-bar: #0ea5e9;
+    }
+    [data-theme="pink"] {
+      --brand-50: 253 242 248;
+      --brand-100: 252 231 243;
+      --brand-200: 251 207 232;
+      --brand-500: 244 114 182;
+      --brand-600: 236 72 153;
+      --brand-700: 219 39 119;
+      --brand-800: 190 24 93;
+      --brand-900: 157 23 77;
+      --app-bg: #fdf2f8;
+      --hero-gradient: linear-gradient(125deg, #db2777 0%, #ec4899 52%, #f472b6 100%);
+      --chart-bar: #ec4899;
+    }
+    html, body { font-family: 'Inter', system-ui, sans-serif; background-color: var(--app-bg); color: #0f172a; transition: background-color 0.25s ease; }
+    .hero-banner-bg { background: var(--hero-gradient); }
     .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
     .custom-scroll::-webkit-scrollbar-track { background: transparent; }
     .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
     .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
     @keyframes fadeSlide { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
     .animate-in { animation: fadeSlide 0.2s ease-out both; }
+    @keyframes wiggle {
+      0%, 100% { transform: rotate(-8deg) scale(1); }
+      50% { transform: rotate(8deg) scale(1.12); }
+    }
+    @keyframes floatSoft {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .anim-wiggle { display: inline-block; animation: wiggle 1.4s ease-in-out infinite; }
+    .anim-float { display: inline-block; animation: floatSoft 1.8s ease-in-out infinite; }
   </style>
 </head>
 <body class="antialiased selection:bg-brand-100 selection:text-brand-900">
@@ -200,7 +250,7 @@
           </button>
           <div class="min-w-0">
             <h2 id="page-title" class="text-base sm:text-lg font-bold text-slate-900 truncate">Dashboard</h2>
-            <p id="page-subtitle" class="text-[11px] sm:text-xs text-slate-500 truncate hidden sm:block">Ringkasan persiapan ujian UKNPDPD, AKTAPRO, dan KOMPRE UMY</p>
+            <p id="page-subtitle" class="text-[11px] sm:text-xs text-slate-500 truncate hidden sm:block">Ringkasan persiapan ujian UKNPDPD, AKTAPRO, dan KOMPRE</p>
           </div>
         </div>
 
@@ -394,6 +444,12 @@
 
     let state = loadState();
 
+    function applyTheme(theme) {
+      const t = ['teal', 'blue', 'pink'].includes(theme) ? theme : 'teal';
+      document.documentElement.setAttribute('data-theme', t);
+    }
+    applyTheme(state.currentUser?.theme || 'teal');
+
     function mergeById(cloudArr = [], localArr = []) {
       const map = new Map();
       (cloudArr || []).forEach(it => { if (it && it.id) map.set(it.id, it); });
@@ -468,6 +524,7 @@
         saveState();
       }
       await loadSharedContent();
+      applyTheme(state.currentUser?.theme || 'teal');
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
       render();
     }
@@ -540,8 +597,14 @@
       if (usernameEl) usernameEl.textContent = u.name || 'ADMIN';
       if (emailEl) emailEl.textContent = u.email || '-';
       if (avatarEl) {
-        const initials = (u.name || 'AD').split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
-        avatarEl.textContent = initials || 'AD';
+        if (u.avatarUrl) {
+          avatarEl.innerHTML = `<img src="${esc(u.avatarUrl)}" alt="Foto Profil" class="w-full h-full object-cover rounded-full" />`;
+          avatarEl.className = 'w-9 h-9 rounded-full overflow-hidden shrink-0 border border-slate-200 bg-slate-100';
+        } else {
+          const initials = (u.name || 'AD').split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+          avatarEl.textContent = initials || 'AD';
+          avatarEl.className = 'w-9 h-9 rounded-full bg-brand-600 text-white font-bold text-xs flex items-center justify-center shrink-0';
+        }
       }
       const roleCard = document.getElementById('role-switcher-card');
       const roleSwitcher = document.getElementById('role-switcher');
@@ -584,14 +647,54 @@
     function render() {
       destroyCharts(); updateSidebarUI();
       const titleEl = document.getElementById('page-title'); const subEl = document.getElementById('page-subtitle'); const main = document.getElementById('main-content');
-      if (currentRoute === 'dashboard') { titleEl.textContent = 'Dashboard'; subEl.textContent = 'Ringkasan persiapan ujian UKNPDPD, AKTAPRO, dan KOMPRE UMY'; renderDashboard(main); }
+      if (currentRoute === 'dashboard') { titleEl.textContent = 'Dashboard'; subEl.textContent = 'Ringkasan persiapan ujian UKNPDPD, AKTAPRO, dan KOMPRE'; renderDashboard(main); }
       else if (currentRoute === 'jadwal') { titleEl.textContent = 'Jadwal Belajar'; subEl.textContent = 'Kalender bulanan & integrasi Google Calendar'; renderJadwal(main); }
       else if (currentRoute === 'topik') { titleEl.textContent = 'Topik & Materi'; subEl.textContent = '17 bidang kedokteran terintegrasi dengan SKDI 2012 dan SKD 2026'; renderTopik(main); }
-      else if (currentRoute === 'catatan') { titleEl.textContent = 'Catatan Materi'; subEl.textContent = 'Perpustakaan catatan pribadi & lampiran file di Supabase Storage'; renderCatatan(main); }
-      else if (currentRoute === 'latihan') { titleEl.textContent = 'Latihan Soal'; subEl.textContent = 'Bank soal interaktif dengan save progress & upload DOCX/PDF'; renderLatihan(main); }
-      else if (currentRoute === 'tryout') { titleEl.textContent = 'Simulasi Try Out'; subEl.textContent = 'Ujian CBT berbatas waktu dengan autosave & pembahasan lengkap'; renderTryOut(main); }
-      else if (currentRoute === 'profil') { titleEl.textContent = 'Profil & Pengaturan'; subEl.textContent = 'Kelola identitas akun, zona waktu, dan sinkronisasi konten'; renderProfil(main); }
+      else if (currentRoute === 'catatan') { titleEl.textContent = 'Catatan Materi'; subEl.textContent = 'Kumpulan ringkasan pribadi & lampiran dokumen'; renderCatatan(main); }
+      else if (currentRoute === 'latihan') { titleEl.textContent = 'Latihan Soal'; subEl.textContent = 'Bank soal interaktif pilihan ganda & ekstraksi DOCX/PDF'; renderLatihan(main); }
+      else if (currentRoute === 'tryout') { titleEl.textContent = 'Simulasi Try Out'; subEl.textContent = 'Ujian CBT berbatas waktu dengan autosave dan pembahasan lengkap'; renderTryOut(main); }
+      else if (currentRoute === 'profil') { titleEl.textContent = 'Profil & Pengaturan'; subEl.textContent = 'Kelola akun dan sinkronisasi konten'; renderProfil(main); }
       if (window.lucide) lucide.createIcons();
+    }
+
+    function getDailyMotivation() {
+      const upcoming = state.examDates
+        .map(ex => ({ name: ex.name, diff: daysUntil(ex.date) }))
+        .filter(x => x.diff !== null && x.diff >= 0 && x.diff <= 30)
+        .sort((a, b) => a.diff - b.diff)[0];
+      if (upcoming) {
+        if (upcoming.diff === 0) return `Hari ini ujian ${upcoming.name}! Tarik napas dalam, percaya diri, dan semoga lulus dengan hasil terbaik!`;
+        if (upcoming.diff <= 7) return `${upcoming.name} sisa ${upcoming.diff} hari lagi, semangat terus ya! Sedikit lagi sampai garis finis!`;
+        return `${upcoming.name} tinggal ${upcoming.diff} hari lagi. Konsisten belajar hari ini bikin kamu jauh lebih tenang nanti!`;
+      }
+      const quotes = [
+        'Harus makin semangat belajarnya hari ini! Setiap halaman yang kamu baca mendekatkanmu ke gelar dokter.',
+        'Sedikit demi sedikit lama-lama jadi bukit. Yuk tuntaskan target belajar hari ini!',
+        'Istirahat boleh, menyerah jangan. Fokus satu materi dulu, kamu pasti bisa!',
+        'Progres kecil hari ini adalah kemenangan besar saat hari ujian tiba. Semangat!',
+        'Kamu sudah melangkah sejauh ini. Pertahankan ritme belajarmu dan tetap percaya diri!',
+        'Belajar pelan tapi paham jauh lebih baik daripada terburu-buru. Yuk mulai sesi hari ini!'
+      ];
+      const dayIndex = Math.floor(Date.now() / 86400000) % quotes.length;
+      return quotes[dayIndex];
+    }
+
+    function getExamResultVisual(ex) {
+      if (!ex.resultStatus) return null;
+      if (ex.resultStatus === 'retrying') {
+        return { label: 'Mengulangi Ujian', emoji: '💪', anim: 'anim-wiggle', badgeCls: 'bg-amber-50 text-amber-800 border-amber-200', scoreText: ex.score !== '' && ex.score !== undefined ? `Nilai: ${ex.score}` : 'Tetap semangat!' };
+      }
+      if (ex.resultStatus === 'missed') {
+        return { label: 'Terlewat', emoji: '😅', anim: 'anim-float', badgeCls: 'bg-slate-100 text-slate-600 border-slate-200', scoreText: 'Jadwalkan ulang' };
+      }
+      const s = Number(ex.score);
+      if (isNaN(s) || ex.score === '' || ex.score === undefined) {
+        return { label: 'Sudah Ujian', emoji: '🎉', anim: 'anim-wiggle', badgeCls: 'bg-emerald-50 text-emerald-700 border-emerald-200', scoreText: 'Sudah selesai' };
+      }
+      if (s >= 85) return { label: 'Luar Biasa!', emoji: '🏆', anim: 'anim-wiggle', badgeCls: 'bg-emerald-50 text-emerald-700 border-emerald-200', scoreText: `Nilai: ${s}` };
+      if (s >= 70) return { label: 'Mantap!', emoji: '🥳', anim: 'anim-float', badgeCls: 'bg-brand-50 text-brand-700 border-brand-200', scoreText: `Nilai: ${s}` };
+      if (s >= 55) return { label: 'Cukup Baik', emoji: '😊', anim: 'anim-float', badgeCls: 'bg-sky-50 text-sky-700 border-sky-200', scoreText: `Nilai: ${s}` };
+      return { label: 'Evaluasi Lagi', emoji: '🥺', anim: 'anim-wiggle', badgeCls: 'bg-rose-50 text-rose-700 border-rose-200', scoreText: `Nilai: ${s}` };
     }
 
     function renderDashboard(main) {
@@ -631,11 +734,11 @@
 
       main.innerHTML = `
         <div class="space-y-6 animate-in">
-          <div class="bg-gradient-to-r from-brand-700 via-brand-600 to-teal-500 rounded-2xl p-5 sm:p-6 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="hero-banner-bg rounded-2xl p-5 sm:p-6 text-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <p class="text-xs font-semibold text-brand-100 uppercase tracking-wider mb-1">Selamat belajar kembali</p>
-              <h3 class="text-xl sm:text-2xl font-bold">${esc(state.currentUser.name)}</h3>
-              <p class="text-xs sm:text-sm text-brand-50 mt-1">Progres keseluruhan Anda sudah mencapai <span class="font-bold underline decoration-brand-200">${pctOverall}%</span> (${counts['Done']} dari ${totalMat} materi selesai).</p>
+              <h3 class="text-xl sm:text-2xl font-bold">Hallo, ${esc(state.currentUser.name)}</h3>
+              <p class="text-xs sm:text-sm text-brand-50 mt-1.5 font-medium">${esc(getDailyMotivation())}</p>
+              <p class="text-[11px] text-brand-100 mt-1">Progres keseluruhan: <span class="font-bold underline decoration-brand-200">${pctOverall}%</span> (${counts['Done']} dari ${totalMat} materi selesai).</p>
             </div>
             <div class="flex gap-2 shrink-0">
               <button type="button" onclick="navigate('topik')" class="px-4 py-2 rounded-xl bg-white text-brand-800 hover:bg-brand-50 text-xs font-semibold transition">Lanjut Materi</button>
@@ -651,10 +754,27 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               ${state.examDates.map(ex => {
                 const diff = daysUntil(ex.date);
-                const statusText = diff === null ? 'Belum diatur' : diff > 0 ? 'Mendatang' : diff === 0 ? 'Hari Ini!' : 'Selesai / Terlewat';
-                const statusCls = diff !== null && diff < 0 ? 'bg-rose-50 text-rose-700' : 'bg-brand-50 text-brand-700';
+                const visual = getExamResultVisual(ex);
+                const statusText = visual ? visual.label : (diff === null ? 'Belum diatur' : diff > 0 ? 'Mendatang' : diff === 0 ? 'Hari Ini!' : 'Selesai / Terlewat');
+                const statusCls = visual ? visual.badgeCls : (diff !== null && diff < 0 ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-brand-50 text-brand-700 border-brand-200');
                 const dayDisplay = diff === null ? '—' : diff >= 0 ? `H-${diff}` : `+${Math.abs(diff)} hr`;
-                return `<div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex items-center justify-between"><div><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${statusCls}">${statusText}</span><div class="text-base font-bold text-slate-900 mt-2">${esc(ex.name)}</div><div class="text-xs text-slate-500 mt-0.5">${formatDateId(ex.date)}</div></div><div class="text-right"><div class="text-2xl font-extrabold text-brand-700">${dayDisplay}</div><div class="text-[10px] text-slate-400">sisa hari</div></div></div>`;
+                return `
+                  <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col justify-between gap-3">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusCls}">${esc(statusText)}</span>
+                        <div class="text-base font-bold text-slate-900 mt-2">${esc(ex.name)}</div>
+                        <div class="text-xs text-slate-500 mt-0.5">${formatDateId(ex.date)}</div>
+                      </div>
+                      <div class="text-right">
+                        ${visual ? `<div class="text-3xl leading-none ${visual.anim}">${visual.emoji}</div><div class="text-[11px] font-bold text-slate-700 mt-1">${esc(visual.scoreText)}</div>` : `<div class="text-2xl font-extrabold text-brand-700">${dayDisplay}</div><div class="text-[10px] text-slate-400">sisa hari</div>`}
+                      </div>
+                    </div>
+                    <button type="button" onclick="openExamStatusModal('${ex.id}')" class="w-full py-1.5 rounded-xl border border-slate-200 hover:border-brand-400 hover:bg-brand-50 text-[11px] font-semibold text-slate-600 hover:text-brand-700 transition">
+                      ${visual ? 'Ubah Status / Nilai Ujian' : 'Add Nilai / Status Ujian'}
+                    </button>
+                  </div>
+                `;
               }).join('')}
             </div>
           </section>
@@ -727,41 +847,107 @@
             </div>
           </div>
 
-          <!-- Grafik Batang Progres per Bidang -->
           <div class="bg-white rounded-2xl border border-slate-200 p-5">
             <div class="flex items-center justify-between mb-4">
               <h3 class="text-sm font-bold text-slate-900">Progres Penyelesaian Materi per Bidang</h3>
-              <span class="text-[11px] font-medium text-slate-400">Top bidang aktif</span>
+              <span class="text-[11px] text-slate-400">Top bidang aktif</span>
             </div>
-            <div class="relative h-64 w-full"><canvas id="chart-field-bar"></canvas></div>
+            <div class="relative h-56"><canvas id="chart-fields-bar"></canvas></div>
           </div>
         </div>
       `;
+
       document.getElementById('btn-edit-exams').onclick = openEditExamDatesModal;
-      const dCtx = document.getElementById('chart-progress-doughnut');
-      if (dCtx && window.Chart) {
-        chartInstances.doughnut = new Chart(dCtx, { type: 'doughnut', data: { labels: ['Done', 'In Progress', 'Deadline Review', 'Not Started'], datasets: [{ data: [counts['Done'], counts['In Progress'], counts['Deadline Review'], counts['Not Started']], backgroundColor: ['#10b981', '#0ea5e9', '#f59e0b', '#cbd5e1'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } } });
-      }
-      const bCtx = document.getElementById('chart-field-bar');
-      if (bCtx && window.Chart) {
-        chartInstances.bar = new Chart(bCtx, {
-          type: 'bar',
-          data: {
-            labels: fieldStats.map(f => f.name.length > 10 ? f.name.slice(0, 9) + '…' : f.name),
-            datasets: [{ label: 'Progres (%)', data: fieldStats.map(f => f.pct), backgroundColor: '#0d9488', borderRadius: 6, barPercentage: 0.45 }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-              y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%', font: { size: 10 } }, grid: { color: '#f1f5f9' } },
-              x: { ticks: { font: { size: 10 } }, grid: { display: false } }
+
+      if (window.Chart) {
+        const doughCtx = document.getElementById('chart-progress-doughnut');
+        if (doughCtx) {
+          chartInstances.doughnut = new Chart(doughCtx, {
+            type: 'doughnut',
+            data: {
+              labels: ['Done', 'In Progress', 'Deadline Review', 'Not Started'],
+              datasets: [{
+                data: [counts['Done'], counts['In Progress'], counts['Deadline Review'], counts['Not Started']],
+                backgroundColor: ['#10b981', '#0ea5e9', '#f59e0b', '#cbd5e1'],
+                borderWidth: 0
+              }]
             },
-            plugins: { legend: { display: false } }
-          }
-        });
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '72%',
+              plugins: { legend: { display: false } }
+            }
+          });
+        }
+
+        const barCtx = document.getElementById('chart-fields-bar');
+        if (barCtx) {
+          const topFields = fieldStats.slice(0, 12);
+          chartInstances.bar = new Chart(barCtx, {
+            type: 'bar',
+            data: {
+              labels: topFields.map(f => f.name.length > 10 ? f.name.slice(0, 10) + '…' : f.name),
+              datasets: [{
+                label: 'Progres (%)',
+                data: topFields.map(f => f.pct),
+                backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--chart-bar').trim() || '#0d9488',
+                borderRadius: 6,
+                maxBarThickness: 28
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%', font: { size: 10 } } },
+                x: { ticks: { font: { size: 10 } }, grid: { display: false } }
+              }
+            }
+          });
+        }
       }
     }
+
+    window.openExamStatusModal = function(examId) {
+      const ex = state.examDates.find(x => x.id === examId); if (!ex) return;
+      const curStatus = ex.resultStatus || 'done';
+      const curScore = ex.score ?? '';
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between"><h3 class="text-base font-bold text-slate-900">Status &amp; Nilai — ${esc(ex.name)}</h3><button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+        <form id="form-exam-status" class="p-5 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Status Ujian</label>
+            <select id="ex-res-status" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="done" ${curStatus === 'done' ? 'selected' : ''}>Sudah Ujian</option>
+              <option value="retrying" ${curStatus === 'retrying' ? 'selected' : ''}>Mengulangi Ujian</option>
+              <option value="missed" ${curStatus === 'missed' ? 'selected' : ''}>Terlewat</option>
+              <option value="" ${!ex.resultStatus ? 'selected' : ''}>Belum Ada Status (Reset)</option>
+            </select>
+          </div>
+          <div id="ex-score-wrap">
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nilai Ujian (0–100, opsional)</label>
+            <input type="number" id="ex-res-score" min="0" max="100" step="0.1" value="${esc(curScore)}" placeholder="Contoh: 85" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Batal</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan Status</button>
+          </div>
+        </form>
+      `, 'max-w-md');
+      document.getElementById('form-exam-status').onsubmit = (e) => {
+        e.preventDefault();
+        const st = document.getElementById('ex-res-status').value;
+        const sc = document.getElementById('ex-res-score').value.trim();
+        ex.resultStatus = st || null;
+        ex.score = st && sc !== '' ? sc : '';
+        saveState();
+        closeModal();
+        showToast(`Status ujian ${ex.name} diperbarui!`);
+        render();
+      };
+    };
 
     function openEditExamDatesModal() {
       openModal(`
@@ -1619,17 +1805,86 @@
 
     function renderProfil(main) {
       const u = state.currentUser;
+      const detectedTz = Intl.DateTimeFormat().resolvedOptions().timeZone || u.timezone || 'Asia/Makassar';
+      u.timezone = detectedTz;
+      const curTheme = u.theme || 'teal';
+      const initials = (u.name || 'AD').split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'AD';
+
       main.innerHTML = `
         <div class="max-w-2xl space-y-5 animate-in">
+          <!-- Pilihan Tema Warna -->
           <div class="bg-white rounded-2xl border border-slate-200 p-6">
-            <h3 class="text-sm font-bold text-slate-900 mb-4">Profil Pengguna</h3>
+            <h3 class="text-sm font-bold text-slate-900 mb-1">Tema Warna Aplikasi</h3>
+            <p class="text-xs text-slate-500 mb-4">Pilih warna favoritmu untuk tampilan dashboard dan seluruh halaman.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button type="button" onclick="setAppTheme('teal')" class="p-3.5 rounded-2xl border text-left transition ${curTheme === 'teal' ? 'border-teal-600 bg-teal-50 ring-2 ring-teal-500/40' : 'border-slate-200 hover:border-slate-300 bg-white'}">
+                <div class="h-10 rounded-xl mb-2.5" style="background: linear-gradient(120deg, #0f766e 0%, #0d9488 55%, #14b8a6 100%);"></div>
+                <div class="text-xs font-bold text-slate-900 flex items-center justify-between">Teal Medis ${curTheme === 'teal' ? '<span class="text-teal-600">✓</span>' : ''}</div>
+                <div class="text-[10px] text-slate-500">Default saat ini</div>
+              </button>
+              <button type="button" onclick="setAppTheme('blue')" class="p-3.5 rounded-2xl border text-left transition ${curTheme === 'blue' ? 'border-sky-500 bg-sky-50 ring-2 ring-sky-400/40' : 'border-slate-200 hover:border-slate-300 bg-white'}">
+                <div class="h-10 rounded-xl mb-2.5" style="background: linear-gradient(125deg, #0284c7 0%, #0ea5e9 52%, #67e8f9 100%);"></div>
+                <div class="text-xs font-bold text-slate-900 flex items-center justify-between">Sky Blue Aqua ${curTheme === 'blue' ? '<span class="text-sky-600">✓</span>' : ''}</div>
+                <div class="text-[10px] text-slate-500">Biru cerah &amp; segar</div>
+              </button>
+              <button type="button" onclick="setAppTheme('pink')" class="p-3.5 rounded-2xl border text-left transition ${curTheme === 'pink' ? 'border-pink-500 bg-pink-50 ring-2 ring-pink-400/40' : 'border-slate-200 hover:border-slate-300 bg-white'}">
+                <div class="h-10 rounded-xl mb-2.5" style="background: linear-gradient(125deg, #fbcfe8 0%, #f472b6 50%, #db2777 100%);"></div>
+                <div class="text-xs font-bold text-slate-900 flex items-center justify-between">Soft Pink Rose ${curTheme === 'pink' ? '<span class="text-pink-600">✓</span>' : ''}</div>
+                <div class="text-[10px] text-slate-500">Pink pastel &amp; manis</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-6">
+            <h3 class="text-sm font-bold text-slate-900 mb-5">Profil Pengguna</h3>
             <form id="form-profile" class="space-y-4">
-              <div><label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label><input id="prof-name" type="text" value="${esc(u.name)}" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" /></div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Email</label><input type="email" value="${esc(u.email)}" disabled class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-500" /></div>
-                <div><label class="block text-xs font-semibold text-slate-700 mb-1">Zona Waktu</label><select id="prof-tz" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"><option value="WIB (UTC+7)" ${u.timezone.includes('WIB') ? 'selected' : ''}>WIB (UTC+7)</option><option value="WITA (UTC+8)" ${u.timezone.includes('WITA') ? 'selected' : ''}>WITA (UTC+8)</option><option value="WIT (UTC+9)" ${u.timezone.includes('WIT') ? 'selected' : ''}>WIT (UTC+9)</option></select></div>
+              <!-- Foto Profil -->
+              <div class="flex flex-col sm:flex-row sm:items-center gap-4 pb-4 border-b border-slate-100">
+                <div id="prof-avatar-preview" class="w-16 h-16 rounded-full bg-brand-600 text-white font-bold text-xl flex items-center justify-center overflow-hidden shrink-0 border border-slate-200">
+                  ${u.avatarUrl ? `<img src="${esc(u.avatarUrl)}" alt="Foto Profil" class="w-full h-full object-cover" />` : esc(initials)}
+                </div>
+                <div class="space-y-1.5">
+                  <div class="text-xs font-semibold text-slate-700">Foto Profil</div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <label class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition inline-flex items-center gap-1.5">
+                      <i data-lucide="camera" class="w-3.5 h-3.5"></i><span>Pilih Foto</span>
+                      <input id="prof-avatar-input" type="file" accept="image/*" class="hidden" />
+                    </label>
+                    ${u.avatarUrl ? `<button type="button" id="btn-remove-avatar" class="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold transition">Hapus Foto</button>` : ''}
+                  </div>
+                  <p class="text-[11px] text-slate-400">Format JPG/PNG, disarankan ukuran persegi.</p>
+                </div>
               </div>
-              <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan Perubahan</button>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+                <input id="prof-name" type="text" value="${esc(u.name)}" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+                  <input type="email" value="${esc(u.email)}" disabled class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">No. Telepon / WhatsApp</label>
+                  <input id="prof-phone" type="tel" value="${esc(u.phone || '')}" placeholder="Contoh: 081234567890" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Social Media (Instagram / LinkedIn / lainnya)</label>
+                <input id="prof-social" type="text" value="${esc(u.socialMedia || '')}" placeholder="Contoh: @username atau https://instagram.com/..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              </div>
+
+              <div class="text-[11px] text-slate-400 flex items-center gap-1.5 pt-1">
+                <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+                <span>Zona waktu otomatis mengikuti perangkat login: <strong class="text-slate-600">${esc(detectedTz)}</strong></span>
+              </div>
+
+              <div class="pt-1">
+                <button type="submit" id="btn-save-profile" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">Simpan Perubahan</button>
+              </div>
             </form>
           </div>
           ${isOwner() ? `
@@ -1640,10 +1895,81 @@
           ` : ''}
         </div>
       `;
-      document.getElementById('form-profile').onsubmit = e => { e.preventDefault(); state.currentUser.name = document.getElementById('prof-name').value.trim(); state.currentUser.timezone = document.getElementById('prof-tz').value; saveState(); showToast('Profil diperbarui'); render(); };
+
+      const avatarInput = document.getElementById('prof-avatar-input');
+      let selectedAvatarFile = null;
+      if (avatarInput) {
+        avatarInput.onchange = (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          selectedAvatarFile = f;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const prev = document.getElementById('prof-avatar-preview');
+            if (prev) prev.innerHTML = `<img src="${ev.target.result}" alt="Preview" class="w-full h-full object-cover" />`;
+          };
+          reader.readAsDataURL(f);
+        };
+      }
+
+      const removeAvatarBtn = document.getElementById('btn-remove-avatar');
+      if (removeAvatarBtn) {
+        removeAvatarBtn.onclick = async () => {
+          if (state.currentUser.avatarPath && supabaseClient && currentAuthUser) {
+            await supabaseClient.storage.from(NOTE_STORAGE_BUCKET).remove([state.currentUser.avatarPath]);
+          }
+          state.currentUser.avatarUrl = '';
+          state.currentUser.avatarPath = '';
+          saveState();
+          showToast('Foto profil dihapus', 'info');
+          render();
+        };
+      }
+
+      document.getElementById('form-profile').onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn-save-profile');
+        btn.disabled = true; btn.textContent = 'Menyimpan...';
+
+        if (selectedAvatarFile && supabaseClient && currentAuthUser) {
+          const safeName = selectedAvatarFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+          const path = `${currentAuthUser.id}/avatar_${Date.now()}_${safeName}`;
+          const { error: upErr } = await supabaseClient.storage.from(NOTE_STORAGE_BUCKET).upload(path, selectedAvatarFile, { upsert: true, contentType: selectedAvatarFile.type || undefined });
+          if (upErr) {
+            btn.disabled = false; btn.textContent = 'Simpan Perubahan';
+            showToast('Gagal upload foto profil: ' + upErr.message, 'error');
+            return;
+          }
+          const { data: pubData } = supabaseClient.storage.from(NOTE_STORAGE_BUCKET).getPublicUrl(path);
+          if (state.currentUser.avatarPath) {
+            await supabaseClient.storage.from(NOTE_STORAGE_BUCKET).remove([state.currentUser.avatarPath]);
+          }
+          state.currentUser.avatarUrl = pubData?.publicUrl || '';
+          state.currentUser.avatarPath = path;
+        }
+
+        state.currentUser.name = document.getElementById('prof-name').value.trim();
+        state.currentUser.phone = document.getElementById('prof-phone').value.trim();
+        state.currentUser.socialMedia = document.getElementById('prof-social').value.trim();
+        state.currentUser.timezone = detectedTz;
+        saveState();
+        btn.disabled = false; btn.textContent = 'Simpan Perubahan';
+        showToast('Profil diperbarui');
+        render();
+      };
+
       const syncBtn = document.getElementById('btn-sync-shared-now');
       if (syncBtn) syncBtn.onclick = async () => { syncBtn.disabled = true; syncBtn.textContent = 'Menyinkronkan...'; const r = await syncSharedContentToCloud(); syncBtn.disabled = false; syncBtn.textContent = 'Sinkronkan Sekarang'; if (r.ok) showToast('Konten bersama berhasil disinkronkan!'); render(); };
     }
+
+    window.setAppTheme = function(theme) {
+      state.currentUser.theme = theme;
+      applyTheme(theme);
+      saveState();
+      const label = theme === 'blue' ? 'Sky Blue Aqua' : theme === 'pink' ? 'Soft Pink Rose' : 'Teal Medis';
+      showToast(`Tema diubah ke ${label}`);
+      render();
+    };
 
     function clearAuthForms() { document.getElementById('auth-form-login')?.reset(); document.getElementById('auth-form-register')?.reset(); clearLoginErrors(); }
     function clearLoginErrors() { ['login-email-error', 'login-password-error'].forEach(id => { const el = document.getElementById(id); if (el) { el.textContent = ''; el.classList.add('hidden'); } }); }
@@ -1673,6 +1999,7 @@
     };
     document.getElementById('btn-logout').onclick = async () => {
       if (supabaseClient && currentAuthUser) { await syncStateToCloudNow(); await supabaseClient.auth.signOut(); currentAuthUser = null; }
+      applyTheme('teal');
       clearAuthForms(); document.getElementById('auth-screen').classList.remove('hidden'); if (window.lucide) lucide.createIcons();
     };
     document.getElementById('auth-tab-login').onclick = () => { document.getElementById('auth-form-login').classList.remove('hidden'); document.getElementById('auth-form-register').classList.add('hidden'); document.getElementById('auth-tab-login').className = 'flex-1 py-2 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm'; document.getElementById('auth-tab-register').className = 'flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500'; };
