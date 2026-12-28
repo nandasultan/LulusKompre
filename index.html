@@ -6,14 +6,18 @@
   <title>Menuju Kompre — Lulus Kedokteran | Medical LMS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="icon" type="image/png" href="https://img.icons8.com/sf-regular/64/caduceus.png">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <!-- Supabase JS SDK v2 -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- PDF.js untuk ekstraksi teks PDF langsung di browser -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
     tailwind.config = {
       theme: {
         extend: {
@@ -1725,6 +1729,72 @@
             <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
           </div>
         </div>
+        <div class="p-5 space-y-6 overflow-y-auto custom-scroll">
+          <!-- Status Belajar -->
+          <div>
+            <label class="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">Status Progres Belajar</label>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              ${['Not Started', 'In Progress', 'Done', 'Deadline Review'].map(st => {
+                const active = status === st;
+                const activeCls = {
+                  'Not Started': 'bg-slate-800 text-white border-slate-800',
+                  'In Progress': 'bg-sky-600 text-white border-sky-600',
+                  'Done': 'bg-emerald-600 text-white border-emerald-600',
+                  'Deadline Review': 'bg-amber-500 text-white border-amber-500'
+                }[st];
+                return `<button type="button" onclick="setMaterialStatus('${m.id}','${st}')" class="px-3 py-2 rounded-xl border text-xs font-semibold transition ${active ? activeCls + ' shadow-sm' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">${esc(st)}</button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Catatan Materi Pribadi -->
+          <div class="space-y-3 pt-4 border-t border-slate-100">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5"><i data-lucide="notebook-pen" class="w-4 h-4 text-brand-600"></i>Catatan Pribadi (${matNotes.length})</h4>
+            </div>
+            <form id="form-add-note" class="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-2.5">
+              <input id="note-title" type="text" placeholder="Judul catatan..." required class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <textarea id="note-content" rows="2" placeholder="Tulis ringkasan, kriteria diagnosis, atau poin penting..." required class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <input id="note-file" type="file" class="text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-slate-200 file:text-slate-700 hover:file:bg-slate-300" />
+                <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shrink-0">Simpan Catatan</button>
+              </div>
+            </form>
+            <div class="space-y-2">
+              ${matNotes.map(n => `
+                <div class="p-3 rounded-xl border border-slate-200 bg-white space-y-1">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="text-xs font-bold text-slate-900">${esc(n.title)}</div>
+                    <button type="button" onclick="deleteNote('${n.id}','${m.id}')" title="Hapus catatan" class="text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                  <p class="text-xs text-slate-600 whitespace-pre-line">${esc(n.content)}</p>
+                  <div class="flex items-center justify-between pt-1">
+                    <span class="text-[10px] text-slate-400">${formatDateId(n.createdAt)}</span>
+                    ${n.attachmentName ? `<span class="text-[10px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded inline-flex items-center gap-1"><i data-lucide="paperclip" class="w-3 h-3"></i>${esc(n.attachmentName)}</span>` : ''}
+                  </div>
+                </div>
+              `).join('') || `<p class="text-xs text-slate-400 text-center py-2">Belum ada catatan untuk materi ini.</p>`}
+            </div>
+          </div>
+
+          <!-- Referensi Pribadi -->
+          <div class="space-y-3 pt-4 border-t border-slate-100">
+            <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5"><i data-lucide="link" class="w-4 h-4 text-brand-600"></i>Referensi Pribadi (${matRefs.length})</h4>
+            <form id="form-add-ref" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input id="ref-title" type="text" placeholder="Judul referensi (mis. PPK FKTP)" required class="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input id="ref-url" type="url" placeholder="https://..." required class="sm:col-span-5 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <button type="submit" class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">Tambah</button>
+            </form>
+            <div class="space-y-1.5">
+              ${matRefs.map(r => `
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <a href="${esc(r.url)}" target="_blank" rel="noopener" class="text-xs font-semibold text-brand-700 hover:underline truncate flex items-center gap-1.5"><i data-lucide="external-link" class="w-3.5 h-3.5 shrink-0"></i>${esc(r.title)}</a>
+                  <button type="button" onclick="deleteRef('${r.id}','${m.id}')" title="Hapus referensi" class="text-slate-400 hover:text-rose-600 shrink-0"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              `).join('') || `<p class="text-xs text-slate-400 text-center py-2">Belum ada referensi pribadi.</p>`}
+            </div>
+          </div>
+        </div>
       `);
       document.getElementById('form-add-note').onsubmit = (e) => {
         e.preventDefault();
@@ -1978,45 +2048,217 @@
     };
 
     window.openUploadPdfModal = function(mode) {
+      if (!isOwner()) {
+        showToast('Hanya Pengelola Konten yang dapat mengunggah PDF soal.', 'warn');
+        return;
+      }
       openModal(`
-        <div class="p-5 border-b border-slate-100 flex items-center justify-between"><h3 class="text-base font-bold text-slate-900">Upload PDF ${mode === 'tryout' ? 'Try Out' : 'Soal'} (AI Assist)</h3><button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button></div>
-        <form id="form-upload-pdf" class="p-5 space-y-4">
-          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Bidang</label><select id="pdf-field" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">${state.fields.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>
-          <div><label class="block text-xs font-semibold text-slate-700 mb-1">PDF Soal *</label><input id="pdf-soal" type="file" accept=".pdf" required class="w-full text-xs text-slate-600" /></div>
-          <div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Batal</button><button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Ekstrak</button></div>
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between shrink-0">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Upload PDF ${mode === 'tryout' ? 'Try Out' : 'Soal'} (Ekstraksi Otomatis)</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Ekstrak soal pilihan ganda dari PDF langsung menjadi paket ${mode === 'tryout' ? 'Try Out' : 'Latihan Soal'}.</p>
+          </div>
+          <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="form-upload-pdf" class="p-5 space-y-4 overflow-y-auto custom-scroll">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Bidang *</label>
+              <select id="pdf-field" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                ${state.fields.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Paket Soal *</label>
+              <input id="pdf-title" type="text" placeholder="Contoh: Paket Latihan Kardiologi 2026" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Deskripsi Singkat (opsional)</label>
+            <input id="pdf-desc" type="text" placeholder="Ringkasan topik atau sumber soal..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          ${mode === 'tryout' ? `
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Durasi Try Out (menit)</label>
+            <input id="pdf-duration" type="number" min="1" value="15" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          ` : ''}
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">File PDF Soal *</label>
+            <input id="pdf-soal" type="file" accept=".pdf" required class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-200 rounded-xl p-1.5" />
+            <p class="text-[10px] text-slate-400 mt-1.5 leading-relaxed">
+              Format yang didukung: soal bernomor (<code>1. ...</code>), opsi <code>A.</code>–<code>E.</code>, dan opsional baris <code>Jawaban: B</code> serta <code>Pembahasan: ...</code>.
+            </p>
+          </div>
+          <div id="pdf-status" class="hidden p-3 rounded-xl text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-100"></div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+            <button type="submit" id="btn-submit-pdf" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>Ekstrak &amp; Simpan Paket
+            </button>
+          </div>
         </form>
       `, 'max-w-lg');
-      document.getElementById('form-upload-pdf').onsubmit = (e) => { e.preventDefault(); closeModal(); showToast('PDF masuk antrean ekstraksi AI (simulasi)', 'info'); };
+
+      document.getElementById('form-upload-pdf').onsubmit = async (e) => {
+        e.preventDefault();
+        const fileInput = document.getElementById('pdf-soal');
+        const file = fileInput.files[0];
+        if (!file) return;
+
+        const fieldId = document.getElementById('pdf-field').value;
+        const pkgTitle = document.getElementById('pdf-title').value.trim();
+        const pkgDesc = document.getElementById('pdf-desc').value.trim() || `Hasil ekstraksi otomatis dari ${file.name}`;
+        const durationMinutes = mode === 'tryout' ? Math.max(1, parseInt(document.getElementById('pdf-duration')?.value || '15', 10)) : 0;
+        const statusEl = document.getElementById('pdf-status');
+        const submitBtn = document.getElementById('btn-submit-pdf');
+
+        if (!window.pdfjsLib) {
+          showToast('Library PDF.js belum siap. Coba muat ulang halaman.', 'error');
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Membaca PDF...';
+        statusEl.className = 'p-3 rounded-xl text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-100';
+        statusEl.textContent = 'Sedang mengekstrak teks dari file PDF...';
+
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          let fullText = '';
+          for (let p = 1; p <= pdf.numPages; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            const pageLines = content.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join('');
+            fullText += pageLines + '\n\n';
+          }
+
+          const parsedQuestions = parseQuestionsFromText(fullText, fieldId);
+          if (!parsedQuestions.length) {
+            throw new Error('Tidak menemukan format soal bernomor (contoh: "1. Pertanyaan ... A. ... B. ..."). Pastikan PDF berisi teks (bukan scan gambar).');
+          }
+
+          const defaultTopic = state.topics.find(t => t.fieldId === fieldId);
+          const topicId = defaultTopic ? defaultTopic.id : '';
+          const createdBy = state.currentUser.name || state.currentUser.email || state.currentUser.id;
+          const qIds = [];
+          const ts = Date.now();
+
+          parsedQuestions.forEach((pq, idx) => {
+            const qId = `q-pdf-${ts}-${idx}`;
+            qIds.push(qId);
+            state.questions.push({
+              id: qId,
+              fieldId,
+              topicId,
+              materialId: '',
+              status: 'Published',
+              stem: pq.stem,
+              options: pq.options,
+              answer: pq.answer,
+              explanation: pq.explanation,
+              otherOptions: '-',
+              reference: `Ekstraksi PDF: ${file.name}`,
+              keywords: ''
+            });
+          });
+
+          if (mode === 'tryout') {
+            state.tryouts.unshift({
+              id: `to-pdf-${ts}`,
+              title: pkgTitle,
+              description: pkgDesc,
+              durationMinutes,
+              questionIds: qIds,
+              createdBy,
+              rules: [
+                'Waktu ujian berjalan otomatis mengikuti deadline.',
+                'Jawaban tersimpan otomatis setiap kali Anda memilih opsi.',
+                'Pembahasan terbuka setelah Try Out diakhiri.'
+              ]
+            });
+          } else {
+            state.banks.unshift({
+              id: `qb-pdf-${ts}`,
+              fieldId,
+              topicId,
+              title: pkgTitle,
+              description: pkgDesc,
+              status: 'Published',
+              questionIds: qIds,
+              createdBy
+            });
+          }
+
+          saveState();
+          await syncSharedContentToCloud();
+          closeModal();
+          showToast(`Berhasil! ${parsedQuestions.length} soal diekstrak & ditambahkan ke "${pkgTitle}".`, 'success');
+          render();
+        } catch (err) {
+          console.error(err);
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Ekstrak & Simpan Paket';
+          statusEl.className = 'p-3 rounded-xl text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200';
+          statusEl.textContent = err.message || 'Gagal mengekstrak PDF.';
+        }
+      };
     };
 
-    function renderTryOut(main) {
-      if (state.activeTryout) { renderTryOutRunner(main); return; }
-      if (tryoutResultAttemptId) { renderTryOutResult(main, tryoutResultAttemptId); return; }
-      if (tryoutPreviewId) { renderTryOutPreview(main, tryoutPreviewId); return; }
-      main.innerHTML = `
-        <div class="space-y-6 animate-in">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            ${state.tryouts.map(to => {
-              const atts = state.tryoutAttempts.filter(a => a.tryoutId === to.id);
-              const last = atts.length ? atts[atts.length - 1] : null;
-              return `
-                <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col hover:border-brand-400 transition">
-                  <div class="flex items-center justify-between gap-2 mb-2"><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">CBT Server Timer</span><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${last ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${last ? 'Pernah Dikerjakan' : 'Belum Dikerjakan'}</span></div>
-                  <h4 class="text-base font-bold text-slate-900">${esc(to.title)}</h4>
-                  <p class="text-xs text-slate-500 mt-1 flex-1">${esc(to.description)}</p>
-                  ${isOwner() && to.createdBy ? `<div class="mt-2 text-[10px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full w-fit inline-flex items-center gap-1"><i data-lucide="user" class="w-2.5 h-2.5"></i>Ditambahkan oleh: ${esc(to.createdBy)}</div>` : ''}
-                  <div class="flex items-center gap-4 mt-4 text-xs font-medium text-slate-600"><span>${to.questionIds.length} soal</span><span>${to.durationMinutes} menit</span>${last ? `<span class="text-emerald-700 font-bold">Terakhir: ${last.score}%</span>` : ''}</div>
-                  <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-                    ${isOwner() ? `<button type="button" onclick="confirmDeleteTryout('${to.id}')" title="Hapus Try Out" class="p-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 transition mr-auto"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
-                    ${last ? `<button type="button" onclick="tryoutResultAttemptId='${last.id}';render();" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700">Pembahasan</button>` : ''}
-                    <button type="button" onclick="tryoutPreviewId='${to.id}';render();" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold">Buka Try Out</button>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
+    function parseQuestionsFromText(rawText, fieldId) {
+      const normalized = rawText.replace(/\r/g, '').replace(/\u00a0/g, ' ');
+      const blocks = normalized
+        .split(/(?:^|\n)\s*\d+[\.\)]\s+/)
+        .map(b => b.trim())
+        .filter(b => b.length > 15);
+
+      const results = [];
+      for (const block of blocks) {
+        // Pisahkan jawaban / pembahasan jika ada di akhir blok
+        let answer = 'A';
+        let explanation = 'Belum ada pembahasan otomatis dari PDF.';
+        let mainPart = block;
+
+        const explMatch = mainPart.match(/(?:Pembahasan|Penjelasan)\s*[:\-]\s*([\s\S]*)$/i);
+        if (explMatch) {
+          explanation = explMatch[1].trim() || explanation;
+          mainPart = mainPart.slice(0, explMatch.index).trim();
+        }
+
+        const ansMatch = mainPart.match(/(?:Kunci\s*Jawaban|Kunci|Jawaban)\s*[:\-]\s*([A-E])\b/i);
+        if (ansMatch) {
+          answer = ansMatch[1].toUpperCase();
+          mainPart = mainPart.slice(0, ansMatch.index).trim();
+        }
+
+        // Ambil opsi A–E
+        const optRegex = /(?:^|\n|\s)([A-E])[\.\)]\s+([\s\S]*?)(?=(?:\n|\s)[A-E][\.\)]\s+|$)/g;
+        const firstOptIdx = mainPart.search(/(?:^|\n|\s)A[\.\)]\s+/);
+        let stem = mainPart;
+        const options = [];
+
+        if (firstOptIdx !== -1) {
+          stem = mainPart.slice(0, firstOptIdx).trim();
+          const optSection = mainPart.slice(firstOptIdx);
+          let m;
+          while ((m = optRegex.exec(optSection)) !== null) {
+            options.push({ key: m[1].toUpperCase(), text: m[2].replace(/\s+/g, ' ').trim() });
+          }
+        }
+
+        // Minimal ada pertanyaan dan 2 opsi agar dianggap valid
+        if (stem && options.length >= 2) {
+          results.push({
+            fieldId,
+            stem: stem.replace(/\s+/g, ' ').trim(),
+            options,
+            answer: options.some(o => o.key === answer) ? answer : options[0].key,
+            explanation: explanation.replace(/\s+/g, ' ').trim()
+          });
+        }
+      }
+      return results;
     }
 
     function renderTryOutPreview(main, toId) {
