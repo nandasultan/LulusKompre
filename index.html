@@ -627,7 +627,6 @@
 
     function navigate(route) {
       currentRoute = route;
-      // Selalu kembalikan ke halaman utama masing-masing menu saat diklik dari navbar
       if (route === 'topik') {
         topicFilter = { search: '', fieldId: null, skdi: '', skd: '', priority: '', status: '' };
       } else if (route === 'catatan') {
@@ -709,7 +708,6 @@
       todaySchedules.forEach(s => { plannedToday += s.items.length; doneToday += s.items.filter(i => i.done).length; });
       const pctToday = plannedToday ? Math.round((doneToday / plannedToday) * 100) : 0;
 
-      // Hitung metrik latihan soal & try out
       let totalPracticeAnswered = 0;
       let totalPracticeCorrect = 0;
       if (state.practiceProgress) {
@@ -725,7 +723,6 @@
       const totalTryoutDone = state.tryoutAttempts.length;
       const lastTryout = totalTryoutDone ? state.tryoutAttempts[totalTryoutDone - 1] : null;
 
-      // Data grafik batang progres per bidang
       const fieldStats = state.fields.map(f => {
         const mats = state.materials.filter(m => m.fieldId === f.id);
         const done = mats.filter(m => getMaterialStatus(m.id) === 'Done').length;
@@ -1440,75 +1437,239 @@
       document.getElementById('note-field-filter').onchange = e => { noteFilter.fieldId = e.target.value; render(); };
     }
 
-    function buildSmartExplanationAndRef(stem, answerKey, answerText) {
+    function buildSmartExplanationAndRef(stem, answerKey, answerText, options = []) {
       const s = (stem || '').toLowerCase();
+      let baseExplanation = '';
+      let reference = 'ATLS Student Course Manual ed. 10 (2018) & PPK Dokter di FKTP (SKDI)';
       if (/euthanasia|etik|kodeki|hak pasien|otonomi|maleficence|beneficence|rahasi/.test(s)) {
-        return { explanation: `Jawaban tepat adalah ${answerKey}. ${answerText}. Pada kasus bioetika kedokteran, pertimbangan utama mencakup prinsip otonomi pasien, beneficence, non-maleficence, dan justice sesuai kode etik profesi.`, reference: 'Kode Etik Kedokteran Indonesia (KODEKI) & Bioetika FKUI' };
+        baseExplanation = `Pada kasus bioetika kedokteran, pertimbangan utama mencakup prinsip otonomi pasien, beneficence, non-maleficence, dan justice sesuai kode etik profesi.`;
+        reference = 'Kode Etik Kedokteran Indonesia (KODEKI) & Bioetika FKUI';
+      } else if (/trauma|kecelakaan|fraktur|pneumotoraks|gcs|jalan napas|servikal|syok|perdarahan/.test(s)) {
+        baseExplanation = `Pada penanganan trauma/gawat darurat, evaluasi primary survey (ABCDE) dilakukan secara berurutan tanpa menunda tindakan penyelamat jiwa untuk pemeriksaan penunjang.`;
+        reference = 'ATLS Student Course Manual ed. 10 (2018)';
+      } else if (/dm |diabetes|insulin|ketoasidosis|kad|gula darah|hba1c|tiroid|tsh|cushing/.test(s)) {
+        baseExplanation = `Prinsip tata laksana endokrinologi mengacu pada patofisiologi hormonal, target glikemik, dan pencegahan komplikasi akut maupun kronis.`;
+        reference = 'Pedoman Pengelolaan dan Pencegahan DM Tipe 2 (PERKENI)';
+      } else if (/nyeri dada|stemi|ekg|hipertensi|jantung|aritmia|dekompensasi|gagal jantung|jvp/.test(s)) {
+        baseExplanation = `Penilaian hemodinamik, gambaran EKG, dan faktor risiko kardiovaskular menentukan stratifikasi serta terapi lini pertama.`;
+        reference = 'PERKI Pedoman Tata Laksana Kardiovaskular & PAPDI';
+      } else if (/hamil|g\dp\d|preeklampsia|eklampsia|leopold|ket|persalinan|kontrasepsi|kb/.test(s)) {
+        baseExplanation = `Pada obstetri dan ginekologi, stabilisasi ibu dan evaluasi kesejahteraan janin sesuai usia kehamilan menjadi prioritas utama.`;
+        reference = 'Ilmu Kebidanan Sarwono Prawirohardjo (ed. 4)';
+      } else {
+        baseExplanation = `Evaluasi anamnesis, pemeriksaan fisik khas, dan penunjang lini pertama pada kasus ini mengarah paling kuat ke pilihan ${answerKey}.`;
       }
-      if (/trauma|kecelakaan|fraktur|pneumotoraks|gcs|jalan napas|servikal|syok|perdarahan/.test(s)) {
-        return { explanation: `Jawaban tepat adalah ${answerKey}. ${answerText}. Pada penanganan trauma/gawat darurat, evaluasi primary survey (ABCDE) dilakukan secara berurutan tanpa menunda tindakan penyelamat jiwa untuk pemeriksaan penunjang.`, reference: 'ATLS Student Course Manual ed. 10 (2018)' };
-      }
-      if (/dm |diabetes|insulin|ketoasidosis|kad|gula darah|hba1c|tiroid|tsh|cushing/.test(s)) {
-        return { explanation: `Jawaban tepat adalah ${answerKey}. ${answerText}. Prinsip tata laksana endokrinologi mengacu pada patofisiologi hormonal, target glikemik, dan pencegahan komplikasi akut maupun kronis.`, reference: 'Pedoman Pengelolaan dan Pencegahan DM Tipe 2 (PERKENI)' };
-      }
-      if (/nyeri dada|stemi|ekg|hipertensi|jantung|aritmia|dekompensasi|gagal jantung|jvp/.test(s)) {
-        return { explanation: `Jawaban tepat adalah ${answerKey}. ${answerText}. Penilaian hemodinamik, gambaran EKG, dan faktor risiko kardiovaskular menentukan stratifikasi serta terapi lini pertama.`, reference: 'PERKI Pedoman Tata Laksana Kardiovaskular & PAPDI' };
-      }
-      if (/hamil|g\dp\d|preeklampsia|eklampsia|leopold|ket|persalinan|kontrasepsi|kb/.test(s)) {
-        return { explanation: `Jawaban tepat adalah ${answerKey}. ${answerText}. Pada obstetri dan ginekologi, stabilisasi ibu dan evaluasi kesejahteraan janin sesuai usia kehamilan menjadi prioritas utama.`, reference: 'Ilmu Kebidanan Sarwono Prawirohardjo (ed. 4)' };
-      }
-      return { explanation: `Jawaban tepat adalah ${answerKey}. ${answerText}. Evaluasi anamnesis, pemeriksaan fisik khas, dan penunjang lini pertama pada kasus ini mengarah paling kuat ke pilihan ${answerKey}.`, reference: 'ATLS Student Course Manual ed. 10 (2018) & PPK Dokter di FKTP (SKDI)' };
+      const optionExplanations = {};
+      (options || []).forEach(opt => {
+        if (opt.key === answerKey) {
+          optionExplanations[opt.key] = `BENAR. "${opt.text}" paling sesuai dengan tanda klinis, patofisiologi, dan pedoman tata laksana utama pada kasus.`;
+        } else {
+          optionExplanations[opt.key] = `SALAH. "${opt.text}" kurang tepat karena tidak menjadi prioritas utama atau tidak sesuai temuan khas pada kasus.`;
+        }
+      });
+      return {
+        explanation: `Jawaban tepat adalah ${answerKey}. ${answerText}. ${baseExplanation}`.trim(),
+        optionExplanations,
+        reference
+      };
+    }
+
+    function renderOptionExplanationsHtml(q) {
+      if (!q || !q.options || !q.options.length) return '';
+      const ansText = q.options.find(o => o.key === q.answer)?.text || '';
+      const built = buildSmartExplanationAndRef(q.stem, q.answer, ansText, q.options);
+      const optExp = q.optionExplanations || built.optionExplanations;
+      return `
+        <div class="mt-2.5 pt-2.5 border-t border-slate-200/80 space-y-1.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Pembahasan Setiap Opsi:</div>
+          ${q.options.map(opt => {
+            const isCorrect = opt.key === q.answer;
+            const detail = (optExp[opt.key] || (isCorrect ? 'BENAR.' : 'SALAH.')).replace(/^(BENAR|SALAH)\.?\s*/i, '');
+            return `<div class="text-[11px] leading-relaxed p-2 rounded-lg border ${isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-white border-slate-200 text-slate-600'}"><span class="font-bold">${esc(opt.key)}. ${esc(opt.text)}</span> — <span class="font-bold ${isCorrect ? 'text-emerald-700' : 'text-rose-600'}">${isCorrect ? 'BENAR' : 'SALAH'}:</span> ${esc(detail)}</div>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function getPdfObjWithTimeout(objs, name, ms = 800) {
+      return new Promise(resolve => {
+        let done = false;
+        const timer = setTimeout(() => { if (!done) { done = true; resolve(null); } }, ms);
+        try { objs.get(name, d => { if (!done) { done = true; clearTimeout(timer); resolve(d || null); } }); }
+        catch { if (!done) { done = true; clearTimeout(timer); resolve(null); } }
+      });
     }
 
     function parseQuestionsFromText(rawText, fieldId, topicId) {
-      const text = rawText.replace(/\r/g, '');
-      const parts = text.split(/\n\s*JAWABAN\s*\n/i);
+      const text = rawText.replace(/\r/g, '')
+        .replace(/Α/g, 'A').replace(/Β/g, 'B').replace(/Ε/g, 'E').replace(/Ο/g, 'O')
+        .replace(/https?:\/\/wayground\.com\/print\/quiz\/[^\s]+/gi, ' ');
+      const parts = text.split(/\n\s*(?:JAWABAN|Kunci\s+Jawaban|Answer\s+Key)\s*\n/i);
       const body = parts[0] || '';
       const answerSection = parts[1] || '';
       const answerKeys = [];
       answerSection.split('\n').map(l => l.trim()).filter(Boolean).forEach(line => {
-        const m = line.match(/^([A-Ea-e])[.)\s]/);
+        const m = line.match(/^(?:\d{1,3}[.)\s]*)?([A-Ea-e])[.)\s]/);
         if (m) answerKeys.push(m[1].toUpperCase());
       });
-      const qBlocks = body.split(/\n(?=\d{1,3}\.\s+)/).filter(b => /^\d{1,3}\.\s+/.test(b.trim()));
+      // Deteksi nomor soal baik dengan titik/kurung (1.) maupun tanpa titik (24, 25, 26, 114)
+      const qBlocks = body.split(/\n(?=\d{1,3}(?:[.)]\s+|\s*$|\s+[A-Z]))/).filter(b => /^\d{1,3}(?:[.)]\s+|\s*$|\s+[A-Z])/.test(b.trim()));
       const parsed = [];
       qBlocks.forEach((blk, idx) => {
+        const numMatch = blk.trim().match(/^(\d{1,3})(?:[.)])?/);
+        const qNum = numMatch ? parseInt(numMatch[1], 10) : (idx + 1);
         const lines = blk.trim().split('\n').map(l => l.trim()).filter(Boolean);
         const stemLines = []; const options = [];
         lines.forEach(line => {
           const optMatch = line.match(/^([A-Ea-e])[.,)]\s*(.+)$/);
           if (optMatch) options.push({ key: optMatch[1].toUpperCase(), text: optMatch[2].trim() });
-          else if (!options.length) stemLines.push(line.replace(/^\d{1,3}\.\s+/, ''));
+          else if (!options.length) {
+            const cleaned = line.replace(/^\d{1,3}(?:[.)]\s*|\s*$|\s+)/, '').trim();
+            if (cleaned) stemLines.push(cleaned);
+          }
         });
         if (!stemLines.length || options.length < 2) return;
         const ansKey = answerKeys[idx] || options[0].key;
         const ansObj = options.find(o => o.key === ansKey) || options[0];
-        const ai = buildSmartExplanationAndRef(stemLines.join(' '), ansKey, ansObj.text);
-        parsed.push({ id: `q-${Date.now()}-${idx}`, fieldId, topicId, status: 'Published', stem: stemLines.join(' '), options, answer: ansKey, explanation: ai.explanation, reference: ai.reference });
+        const ai = buildSmartExplanationAndRef(stemLines.join(' '), ansKey, ansObj.text, options);
+        parsed.push({ id: `q-${Date.now()}-${idx}`, number: qNum, fieldId, topicId, status: 'Published', stem: stemLines.join(' '), options, answer: ansKey, imageUrl: '', explanation: ai.explanation, optionExplanations: ai.optionExplanations, reference: ai.reference });
       });
       return parsed;
     }
 
-    async function extractTextFromFile(file) {
+    async function extractTextFromFile(file, extractImages = false) {
       const name = file.name.toLowerCase();
       if (name.endsWith('.docx') && window.mammoth) {
         const ab = await file.arrayBuffer();
         const res = await window.mammoth.extractRawText({ arrayBuffer: ab });
-        return res.value || '';
+        return { text: res.value || '', imagesMap: {} };
       }
       if (name.endsWith('.pdf') && window.pdfjsLib) {
         const ab = await file.arrayBuffer();
         const pdf = await window.pdfjsLib.getDocument({ data: ab }).promise;
         let out = '';
+        const imagesMap = {};
         for (let i = 1; i <= pdf.numPages; i++) {
           const page = await pdf.getPage(i);
           const content = await page.getTextContent();
-          out += content.items.map(it => it.str).join(' ') + '\n';
+          const linesMap = new Map();
+          const qPositions = [];
+          content.items.forEach(it => {
+            if (!it.str || !it.str.trim()) return;
+            const y = Math.round(it.transform[5] / 4) * 4;
+            if (!linesMap.has(y)) linesMap.set(y, []);
+            linesMap.get(y).push({ x: it.transform[4], str: it.str });
+            const nm = it.str.trim().match(/^(\d{1,3})[.)]?$/);
+            if (nm && it.transform[4] < 130) qPositions.push({ num: parseInt(nm[1], 10), y: it.transform[5] });
+          });
+          out += Array.from(linesMap.keys()).sort((a, b) => b - a).map(y => linesMap.get(y).sort((a, b) => a.x - b.x).map(it => it.str).join(' ')).join('\n') + '\n';
+
+          if (extractImages && window.pdfjsLib.OPS) {
+            try {
+              const opList = await page.getOperatorList();
+              let lastImgY = null;
+              for (let k = 0; k < opList.fnArray.length; k++) {
+                const fn = opList.fnArray[k];
+                if (fn === window.pdfjsLib.OPS.transform && Array.isArray(opList.argsArray[k])) { lastImgY = opList.argsArray[k][5]; continue; }
+                if (fn !== window.pdfjsLib.OPS.paintImageXObject && fn !== window.pdfjsLib.OPS.paintInlineImageXObject) continue;
+                const imgObj = fn === window.pdfjsLib.OPS.paintInlineImageXObject ? opList.argsArray[k][0] : await getPdfObjWithTimeout(page.objs, opList.argsArray[k][0], 800);
+                if (!imgObj || !imgObj.width || !imgObj.height || imgObj.width < 60 || imgObj.height < 60) continue;
+                const scale = Math.min(1, 600 / Math.max(imgObj.width, imgObj.height));
+                const cw = Math.max(1, Math.round(imgObj.width * scale)); const ch = Math.max(1, Math.round(imgObj.height * scale));
+                const canvas = document.createElement('canvas'); canvas.width = cw; canvas.height = ch;
+                const ctx = canvas.getContext('2d');
+                if (imgObj.data) {
+                  const rc = document.createElement('canvas'); rc.width = imgObj.width; rc.height = imgObj.height;
+                  const rctx = rc.getContext('2d'); const idata = rctx.createImageData(imgObj.width, imgObj.height);
+                  const src = imgObj.data;
+                  if (src.length === imgObj.width * imgObj.height * 4) idata.data.set(src);
+                  else if (src.length === imgObj.width * imgObj.height * 3) {
+                    for (let p = 0, q = 0; p < src.length; p += 3, q += 4) { idata.data[q] = src[p]; idata.data[q + 1] = src[p + 1]; idata.data[q + 2] = src[p + 2]; idata.data[q + 3] = 255; }
+                  } else continue;
+                  rctx.putImageData(idata, 0, 0); ctx.drawImage(rc, 0, 0, cw, ch);
+                } else if (imgObj.bitmap) ctx.drawImage(imgObj.bitmap, 0, 0, cw, ch);
+                else continue;
+                const above = lastImgY !== null ? qPositions.filter(qp => qp.y >= lastImgY - 15).sort((a, b) => a.y - b.y) : [];
+                const target = above.length ? above[0].num : (qPositions[0]?.num || null);
+                if (target !== null && !imagesMap[target]) imagesMap[target] = canvas.toDataURL('image/jpeg', 0.6);
+              }
+            } catch (e) {}
+          }
         }
-        return out;
+        return { text: out, imagesMap };
       }
-      return await file.text();
+      return { text: await file.text(), imagesMap: {} };
     }
+
+    // === FITUR EDIT SOAL, HAPUS & PINDAH GAMBAR ===
+    window.removeQuestionImage = async function(qId, closeAfter = false) {
+      const q = getQuestion(qId); if (!q) return;
+      q.imageUrl = ''; saveState();
+      try { await syncSharedContentToCloud(); } catch (e) {}
+      showToast('Gambar pada soal berhasil dihapus');
+      if (closeAfter) closeModal();
+      render();
+    };
+    window.moveQuestionImage = async function(qId, targetQId) {
+      const src = getQuestion(qId); const dst = getQuestion(targetQId);
+      if (!src || !dst || !src.imageUrl) return;
+      dst.imageUrl = src.imageUrl; src.imageUrl = ''; saveState();
+      try { await syncSharedContentToCloud(); } catch (e) {}
+      showToast('Gambar berhasil dipindahkan!'); closeModal(); render();
+    };
+    window.openEditQuestionModal = function(qId, prevQId = '', nextQId = '') {
+      if (!isOwner()) return;
+      const q = getQuestion(qId); if (!q) return;
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <div><h3 class="text-base font-bold text-slate-900">Edit Soal</h3><p class="text-[11px] text-slate-500 mt-0.5">Perbaiki teks soal, opsi, kunci jawaban, atau pindahkan/hapus gambar.</p></div>
+          <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="form-edit-question" class="p-5 space-y-4 overflow-y-auto custom-scroll">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div class="text-xs font-bold text-slate-700">Gambar Soal</div>
+            ${q.imageUrl ? `
+              <div class="rounded-lg overflow-hidden border border-slate-200 bg-white"><img src="${q.imageUrl}" class="w-full max-h-48 object-contain mx-auto" /></div>
+              <div class="flex flex-wrap gap-2">
+                ${prevQId ? `<button type="button" onclick="moveQuestionImage('${q.id}','${prevQId}')" class="px-3 py-1.5 rounded-lg bg-brand-50 text-brand-700 border border-brand-200 text-xs font-semibold hover:bg-brand-100">← Pindah ke Soal Sebelumnya</button>` : ''}
+                ${nextQId ? `<button type="button" onclick="moveQuestionImage('${q.id}','${nextQId}')" class="px-3 py-1.5 rounded-lg bg-brand-50 text-brand-700 border border-brand-200 text-xs font-semibold hover:bg-brand-100">Pindah ke Soal Berikutnya →</button>` : ''}
+                <button type="button" onclick="removeQuestionImage('${q.id}', true)" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold hover:bg-rose-100">Hapus Gambar</button>
+              </div>
+            ` : `<p class="text-[11px] text-slate-400 italic">Soal ini belum memiliki gambar.</p>`}
+            <div><label class="block text-[11px] font-semibold text-slate-600 mb-1">Ganti / Tambah Gambar Baru (opsional)</label><input id="eq-image-file" type="file" accept="image/*" class="w-full text-xs text-slate-600" /></div>
+          </div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Pertanyaan / Stem</label><textarea id="eq-stem" rows="4" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">${esc(q.stem || '')}</textarea></div>
+          <div class="space-y-2"><label class="block text-xs font-semibold text-slate-700">Opsi Jawaban</label>${(q.options || []).map(opt => `<div class="flex items-center gap-2"><span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0">${esc(opt.key)}</span><input type="text" data-opt-key="${esc(opt.key)}" value="${esc(opt.text || '')}" class="eq-opt-input flex-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs" /></div>`).join('')}</div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Kunci Jawaban</label><select id="eq-answer" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">${(q.options || []).map(opt => `<option value="${esc(opt.key)}" ${q.answer === opt.key ? 'selected' : ''}>${esc(opt.key)}</option>`).join('')}</select></div>
+          <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Batal</button><button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan Perubahan</button></div>
+        </form>
+      `, 'max-w-xl');
+      document.getElementById('form-edit-question').onsubmit = async (e) => {
+        e.preventDefault();
+        const file = document.getElementById('eq-image-file').files[0];
+        if (file) {
+          q.imageUrl = await new Promise((res, rej) => {
+            const reader = new FileReader();
+            reader.onload = ev => {
+              const img = new Image();
+              img.onload = () => {
+                const max = 600; let w = img.width, h = img.height;
+                if (w > max || h > max) { const r = Math.min(max / w, max / h); w = Math.round(w * r); h = Math.round(h * r); }
+                const c = document.createElement('canvas'); c.width = w; c.height = h;
+                c.getContext('2d').drawImage(img, 0, 0, w, h); res(c.toDataURL('image/jpeg', 0.6));
+              };
+              img.onerror = rej; img.src = ev.target.result;
+            };
+            reader.onerror = rej; reader.readAsDataURL(file);
+          });
+        }
+        q.stem = document.getElementById('eq-stem').value.trim();
+        q.options = Array.from(document.querySelectorAll('.eq-opt-input')).map(inp => ({ key: inp.dataset.optKey, text: inp.value.trim() }));
+        q.answer = document.getElementById('eq-answer').value;
+        saveState(); try { await syncSharedContentToCloud(); } catch (e) {}
+        closeModal(); showToast('Soal berhasil diperbarui!'); render();
+      };
+    };
 
     function renderLatihan(main) {
       if (practiceSession) { renderPracticeRunner(main); return; }
@@ -1560,16 +1721,26 @@
 
     function renderPracticeRunner(main) {
       const b = state.banks.find(x => x.id === practiceSession.bankId);
-      const qId = b.questionIds[practiceSession.idx]; const q = getQuestion(qId);
+      const qList = b.questionIds;
+      const qId = qList[practiceSession.idx]; const q = getQuestion(qId);
+      const prevQId = practiceSession.idx > 0 ? qList[practiceSession.idx - 1] : '';
+      const nextQId = practiceSession.idx < qList.length - 1 ? qList[practiceSession.idx + 1] : '';
       const chosen = practiceSession.answers[qId] || null;
       const isCorrect = chosen === q.answer;
-      const total = b.questionIds.length;
+      const total = qList.length;
       const isLast = practiceSession.idx === total - 1;
 
       main.innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-in">
           <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5">
-            <div class="flex items-center justify-between"><span class="text-xs font-bold text-brand-700 bg-brand-50 px-3 py-1 rounded-full">Soal ${practiceSession.idx + 1} dari ${total}</span><span class="text-[11px] text-slate-400">Progres tersimpan otomatis</span></div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-brand-700 bg-brand-50 px-3 py-1 rounded-full">Soal ${practiceSession.idx + 1} dari ${total}</span>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] text-slate-400">Progres tersimpan otomatis</span>
+                ${isOwner() ? `<button type="button" onclick="openEditQuestionModal('${q.id}','${prevQId}','${nextQId}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">Edit Soal</button>` : ''}
+              </div>
+            </div>
+            ${q.imageUrl ? `<div class="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-50">${isOwner() ? `<button type="button" onclick="removeQuestionImage('${q.id}')" class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold shadow">Hapus Gambar</button>` : ''}<img src="${q.imageUrl}" class="max-h-72 mx-auto object-contain" /></div>` : ''}
             <p class="text-sm sm:text-base text-slate-900 font-medium leading-relaxed">${esc(q.stem)}</p>
             <div class="space-y-2.5">
               ${q.options.map(opt => {
@@ -1585,6 +1756,7 @@
               <div class="rounded-xl border border-slate-200 border-l-4 ${isCorrect ? 'border-l-emerald-500 bg-emerald-50/40' : 'border-l-rose-500 bg-rose-50/40'} p-4 space-y-2">
                 <div class="text-xs font-bold ${isCorrect ? 'text-emerald-700' : 'text-rose-700'}">${isCorrect ? 'Benar!' : 'Kurang tepat.'} Jawaban: ${q.answer}. ${esc(q.options.find(o => o.key === q.answer)?.text || '')}</div>
                 <p class="text-xs text-slate-700 leading-relaxed">${esc(q.explanation || '')}</p>
+                ${renderOptionExplanationsHtml(q)}
               </div>
               <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Referensi</div><div class="text-xs text-slate-700 font-medium">${esc(q.reference || 'ATLS Student Course Manual ed. 10 (2018)')}</div></div>
             ` : ''}
@@ -1600,7 +1772,7 @@
             <div class="bg-white rounded-2xl border border-slate-200 p-5 sticky top-20 space-y-3">
               <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Navigasi Nomor</h4>
               <div class="grid grid-cols-5 gap-2">
-                ${b.questionIds.map((id, i) => {
+                ${qList.map((id, i) => {
                   const ans = practiceSession.answers[id]; const ok = ans && ans === getQuestion(id)?.answer;
                   const cls = !ans ? 'bg-slate-100 text-slate-700' : ok ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white';
                   return `<button type="button" onclick="practiceSession.idx=${i};persistPracticeProgress();render();" class="h-9 rounded-lg text-xs font-bold ${cls} ${i === practiceSession.idx ? 'ring-2 ring-brand-600 ring-offset-1' : ''}">${i + 1}</button>`;
@@ -1625,8 +1797,8 @@
       b.questionIds.forEach(qid => {
         const q = getQuestion(qid); if (!q) return;
         const ansObj = q.options.find(o => o.key === q.answer) || q.options[0];
-        const ai = buildSmartExplanationAndRef(q.stem, q.answer, ansObj?.text || '');
-        q.explanation = ai.explanation; q.reference = ai.reference;
+        const ai = buildSmartExplanationAndRef(q.stem, q.answer, ansObj?.text || '', q.options);
+        q.explanation = ai.explanation; q.optionExplanations = ai.optionExplanations; q.reference = ai.reference;
       });
       saveState(); await syncSharedContentToCloud(); showToast('Pembahasan & referensi berhasil diperbarui!'); render();
     };
@@ -1638,34 +1810,224 @@
         <form id="form-upload-qfile" class="p-5 space-y-3.5">
           <div><label class="block text-xs font-semibold text-slate-700 mb-1">Nama Paket *</label><input id="qf-title" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
           <div><label class="block text-xs font-semibold text-slate-700 mb-1">Deskripsi Singkat</label><input id="qf-desc" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
-          <div class="grid grid-cols-1 ${isTO ? 'sm:grid-cols-2' : ''} gap-3">
+          ${isTO ? `
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">Durasi (menit) *</label><input id="qf-duration" type="number" min="1" value="60" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>
+          ` : `
             <div><label class="block text-xs font-semibold text-slate-700 mb-1">Bidang</label><select id="qf-field" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">${state.fields.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>
-            ${isTO ? `<div><label class="block text-xs font-semibold text-slate-700 mb-1">Durasi (menit) *</label><input id="qf-duration" type="number" min="1" value="60" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" /></div>` : ''}
-          </div>
+          `}
           <div><label class="block text-xs font-semibold text-slate-700 mb-1">File Soal (.docx / .pdf) *</label><input id="qf-file" type="file" accept=".docx,.pdf,.txt" required class="w-full text-xs text-slate-600" /></div>
-          <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Batal</button><button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Ekstrak &amp; Simpan</button></div>
+          <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer"><input id="qf-extract-img" type="checkbox" ${isTO ? '' : 'checked'} class="rounded border-slate-300 text-brand-600" /><span>Ekstrak gambar klinis dari PDF</span></label>
+          <div id="qf-progress-wrap" class="hidden p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 space-y-2">
+            <div class="flex items-center justify-between text-xs font-semibold text-indigo-800">
+              <span id="qf-progress-text" class="flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin inline-block"></span>Memproses pengekstrakan...</span>
+              <span id="qf-progress-pct">0%</span>
+            </div>
+            <div class="w-full h-2 bg-indigo-100 rounded-full overflow-hidden"><div id="qf-progress-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width:10%"></div></div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Batal</button><button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Ekstrak &amp; Review Soal</button></div>
         </form>
       `, 'max-w-lg');
       document.getElementById('form-upload-qfile').onsubmit = async (e) => {
         e.preventDefault();
         const file = document.getElementById('qf-file').files[0]; if (!file) return;
-        const btn = e.target.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = 'Memproses...';
+        const btn = e.target.querySelector('button[type="submit"]');
+        const pWrap = document.getElementById('qf-progress-wrap');
+        const pText = document.getElementById('qf-progress-text');
+        const pPct = document.getElementById('qf-progress-pct');
+        const pBar = document.getElementById('qf-progress-bar');
+        const setProgress = (pct, msg) => {
+          pWrap.classList.remove('hidden');
+          pBar.style.width = `${pct}%`;
+          pPct.textContent = `${pct}%`;
+          pText.innerHTML = `<span class="w-3.5 h-3.5 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin inline-block"></span>${esc(msg)}`;
+        };
+        btn.disabled = true; btn.textContent = 'Mengekstrak...';
         try {
-          const text = await extractTextFromFile(file);
-          const fieldId = document.getElementById('qf-field').value;
+          setProgress(15, `Membaca file "${file.name}"...`);
+          const extractImages = document.getElementById('qf-extract-img').checked;
+          const { text, imagesMap } = await extractTextFromFile(file, extractImages);
+          setProgress(65, 'Menganalisis struktur soal & opsi A–E...');
+          const fieldId = isTO ? (state.fields[0]?.id || 'f-kulit') : document.getElementById('qf-field').value;
           const parsed = parseQuestionsFromText(text, fieldId, state.topics[0]?.id || 't-kulit-1');
-          if (!parsed.length) { showToast('Tidak ada soal terdeteksi. Pastikan format nomor 1. dan opsi A–E.', 'warn'); btn.disabled = false; btn.textContent = 'Ekstrak & Simpan'; return; }
-          state.questions.push(...parsed);
-          const qIds = parsed.map(q => q.id);
-          if (isTO) {
-            state.tryouts.push({ id: 'to-' + Date.now(), title: document.getElementById('qf-title').value.trim(), description: document.getElementById('qf-desc').value.trim(), durationMinutes: parseInt(document.getElementById('qf-duration').value, 10) || 60, questionIds: qIds, createdBy: state.currentUser.name });
-          } else {
-            state.banks.push({ id: 'qb-' + Date.now(), fieldId, topicId: state.topics[0]?.id || 't-kulit-1', title: document.getElementById('qf-title').value.trim(), description: document.getElementById('qf-desc').value.trim(), status: 'Published', questionIds: qIds, createdBy: state.currentUser.name });
+          if (!parsed.length) {
+            pWrap.classList.add('hidden');
+            showToast('Tidak ada soal terdeteksi. Pastikan format nomor 1. dan opsi A–E.', 'warn');
+            btn.disabled = false; btn.textContent = 'Ekstrak & Review Soal';
+            return;
           }
-          saveState(); await syncSharedContentToCloud(); closeModal();
-          showToast(`${parsed.length} soal berhasil diekstrak & disinkronkan!`); render();
-        } catch (err) { btn.disabled = false; btn.textContent = 'Ekstrak & Simpan'; showToast('Gagal membaca file: ' + err.message, 'error'); }
+          setProgress(88, `Memasangkan gambar & menyiapkan ${parsed.length} soal...`);
+          parsed.forEach(q => { if (imagesMap[q.number]) q.imageUrl = imagesMap[q.number]; });
+          const pkgMeta = {
+            mode,
+            title: document.getElementById('qf-title').value.trim(),
+            description: document.getElementById('qf-desc').value.trim(),
+            fieldId,
+            durationMinutes: isTO ? (parseInt(document.getElementById('qf-duration').value, 10) || 60) : 0
+          };
+          setProgress(100, `Selesai! ${parsed.length} soal berhasil diekstrak.`);
+          setTimeout(() => openReviewExtractedQuestionsModal(parsed, pkgMeta), 250);
+        } catch (err) {
+          pWrap.classList.add('hidden');
+          btn.disabled = false; btn.textContent = 'Ekstrak & Review Soal';
+          showToast('Gagal membaca file: ' + err.message, 'error');
+        }
       };
+    };
+
+    window._reviewDraft = null;
+    window.openReviewExtractedQuestionsModal = function(questionsList, pkgMeta) {
+      window._reviewDraft = { questions: questionsList, meta: pkgMeta };
+      renderReviewExtractedQuestionsModal();
+    };
+
+    window.openReviewExistingPackage = function(mode, pkgId) {
+      if (!isOwner()) return;
+      const pkg = mode === 'tryout'
+        ? state.tryouts.find(x => x.id === pkgId)
+        : state.banks.find(x => x.id === pkgId);
+      if (!pkg) return;
+      const list = (pkg.questionIds || []).map(id => getQuestion(id)).filter(Boolean);
+      window._reviewDraft = { questions: list, meta: { mode, existingId: pkgId, title: pkg.title } };
+      renderReviewExtractedQuestionsModal();
+    };
+
+    window.renderReviewExtractedQuestionsModal = function() {
+      const draft = window._reviewDraft; if (!draft) return;
+      const { questions, meta } = draft;
+      const isExisting = !!meta.existingId;
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Review &amp; Edit Soal — ${esc(meta.title)}</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Teridentifikasi <strong class="text-brand-700">${questions.length} soal</strong>. Periksa teks, kunci jawaban, dan gambar sebelum ${isExisting ? 'menutup' : 'menyimpan'}.</p>
+          </div>
+          <button type="button" onclick="window._reviewDraft=null;closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="p-5 space-y-3 overflow-y-auto custom-scroll flex-1 bg-slate-50/60">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+            <span class="font-semibold">Total Soal Siap: <strong>${questions.length} Soal</strong></span>
+            <span class="text-[11px]">Dengan gambar: <strong>${questions.filter(q => q.imageUrl).length}</strong></span>
+          </div>
+          ${questions.map((q, idx) => `
+            <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-full">Soal #${idx + 1}</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="openEditDraftQuestion(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">Edit Soal</button>
+                  <button type="button" onclick="removeDraftQuestion(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold">Hapus</button>
+                </div>
+              </div>
+              ${q.imageUrl ? `<div class="rounded-lg overflow-hidden border border-slate-200 bg-slate-50"><img src="${q.imageUrl}" class="max-h-44 mx-auto object-contain" /></div>` : ''}
+              <p class="text-xs sm:text-sm text-slate-900 font-medium leading-relaxed">${esc(q.stem)}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                ${(q.options || []).map(opt => `<div class="text-[11px] px-2.5 py-1.5 rounded-lg border ${opt.key === q.answer ? 'bg-emerald-50 border-emerald-300 text-emerald-900 font-semibold' : 'bg-slate-50 border-slate-200 text-slate-600'}">${esc(opt.key)}. ${esc(opt.text)} ${opt.key === q.answer ? '✓' : ''}</div>`).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="p-4 border-t border-slate-200 bg-white flex items-center justify-between gap-2 shrink-0">
+          <span class="text-xs font-semibold text-slate-500">${questions.length} soal ditampilkan</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="window._reviewDraft=null;closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">${isExisting ? 'Tutup' : 'Batal'}</button>
+            ${isExisting ? `<button type="button" id="btn-save-existing-review" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan &amp; Sinkronkan</button>` : `<button type="button" id="btn-publish-draft" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan &amp; Publikasikan (${questions.length} Soal)</button>`}
+          </div>
+        </div>
+      `, 'max-w-3xl');
+
+      const pubBtn = document.getElementById('btn-publish-draft');
+      if (pubBtn) pubBtn.onclick = async () => {
+        if (!questions.length) { showToast('Minimal harus ada 1 soal.', 'warn'); return; }
+        state.questions.push(...questions);
+        const qIds = questions.map(q => q.id);
+        if (meta.mode === 'tryout') {
+          state.tryouts.push({ id: 'to-' + Date.now(), title: meta.title, description: meta.description, durationMinutes: meta.durationMinutes, questionIds: qIds, createdBy: state.currentUser.name });
+        } else {
+          state.banks.push({ id: 'qb-' + Date.now(), fieldId: meta.fieldId, topicId: state.topics[0]?.id || 't-kulit-1', title: meta.title, description: meta.description, status: 'Published', questionIds: qIds, createdBy: state.currentUser.name });
+        }
+        saveState(); await syncSharedContentToCloud();
+        window._reviewDraft = null; closeModal();
+        showToast(`${questions.length} soal berhasil disimpan & disinkronkan!`); render();
+      };
+
+      const saveExBtn = document.getElementById('btn-save-existing-review');
+      if (saveExBtn) saveExBtn.onclick = async () => {
+        const pkg = meta.mode === 'tryout'
+          ? state.tryouts.find(x => x.id === meta.existingId)
+          : state.banks.find(x => x.id === meta.existingId);
+        if (pkg) pkg.questionIds = questions.map(q => q.id);
+        saveState(); await syncSharedContentToCloud({ replace: true });
+        window._reviewDraft = null; closeModal();
+        showToast('Perubahan paket soal berhasil disimpan & disinkronkan!'); render();
+      };
+    };
+
+    window.removeDraftQuestion = function(idx) {
+      if (!window._reviewDraft) return;
+      window._reviewDraft.questions.splice(idx, 1);
+      renderReviewExtractedQuestionsModal();
+    };
+
+    window.openEditDraftQuestion = function(idx) {
+      const draft = window._reviewDraft; if (!draft) return;
+      const q = draft.questions[idx]; if (!q) return;
+      const hasPrev = idx > 0;
+      const hasNext = idx < draft.questions.length - 1;
+      openModal(`
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <div><h3 class="text-base font-bold text-slate-900">Edit Soal #${idx + 1}</h3><p class="text-[11px] text-slate-500 mt-0.5">Perubahan langsung masuk ke daftar review.</p></div>
+          <button type="button" onclick="renderReviewExtractedQuestionsModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="form-edit-draft-q" class="p-5 space-y-4 overflow-y-auto custom-scroll">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div class="text-xs font-bold text-slate-700">Gambar Soal</div>
+            ${q.imageUrl ? `
+              <div class="rounded-lg overflow-hidden border border-slate-200 bg-white"><img src="${q.imageUrl}" class="w-full max-h-48 object-contain mx-auto" /></div>
+              <div class="flex flex-wrap gap-2">
+                ${hasPrev ? `<button type="button" onclick="moveDraftQuestionImage(${idx}, ${idx - 1})" class="px-3 py-1.5 rounded-lg bg-brand-50 text-brand-700 border border-brand-200 text-xs font-semibold hover:bg-brand-100">← Pindah ke Soal #${idx}</button>` : ''}
+                ${hasNext ? `<button type="button" onclick="moveDraftQuestionImage(${idx}, ${idx + 1})" class="px-3 py-1.5 rounded-lg bg-brand-50 text-brand-700 border border-brand-200 text-xs font-semibold hover:bg-brand-100">Pindah ke Soal #${idx + 2} →</button>` : ''}
+                <button type="button" onclick="window._reviewDraft.questions[${idx}].imageUrl='';openEditDraftQuestion(${idx})" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold hover:bg-rose-100">Hapus Gambar</button>
+              </div>
+            ` : `<p class="text-[11px] text-slate-400 italic">Belum ada gambar.</p>`}
+            <div><label class="block text-[11px] font-semibold text-slate-600 mb-1">Ganti / Tambah Gambar</label><input id="edq-image-file" type="file" accept="image/*" class="w-full text-xs text-slate-600" /></div>
+          </div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Pertanyaan / Stem</label><textarea id="edq-stem" rows="4" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm">${esc(q.stem || '')}</textarea></div>
+          <div class="space-y-2"><label class="block text-xs font-semibold text-slate-700">Opsi Jawaban</label>${(q.options || []).map(opt => `<div class="flex items-center gap-2"><span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0">${esc(opt.key)}</span><input type="text" data-opt-key="${esc(opt.key)}" value="${esc(opt.text || '')}" class="edq-opt-input flex-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs" /></div>`).join('')}</div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">Kunci Jawaban</label><select id="edq-answer" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">${(q.options || []).map(opt => `<option value="${esc(opt.key)}" ${q.answer === opt.key ? 'selected' : ''}>${esc(opt.key)}</option>`).join('')}</select></div>
+          <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="renderReviewExtractedQuestionsModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Kembali ke Review</button><button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold">Simpan Soal</button></div>
+        </form>
+      `, 'max-w-xl');
+      document.getElementById('form-edit-draft-q').onsubmit = async (e) => {
+        e.preventDefault();
+        const file = document.getElementById('edq-image-file').files[0];
+        if (file) {
+          q.imageUrl = await new Promise((res, rej) => {
+            const reader = new FileReader();
+            reader.onload = ev => {
+              const img = new Image();
+              img.onload = () => {
+                const max = 600; let w = img.width, h = img.height;
+                if (w > max || h > max) { const r = Math.min(max / w, max / h); w = Math.round(w * r); h = Math.round(h * r); }
+                const c = document.createElement('canvas'); c.width = w; c.height = h;
+                c.getContext('2d').drawImage(img, 0, 0, w, h); res(c.toDataURL('image/jpeg', 0.6));
+              };
+              img.onerror = rej; img.src = ev.target.result;
+            };
+            reader.onerror = rej; reader.readAsDataURL(file);
+          });
+        }
+        q.stem = document.getElementById('edq-stem').value.trim();
+        q.options = Array.from(document.querySelectorAll('.edq-opt-input')).map(inp => ({ key: inp.dataset.optKey, text: inp.value.trim() }));
+        q.answer = document.getElementById('edq-answer').value;
+        renderReviewExtractedQuestionsModal();
+      };
+    };
+
+    window.moveDraftQuestionImage = function(fromIdx, toIdx) {
+      const draft = window._reviewDraft;
+      if (!draft || !draft.questions[fromIdx] || !draft.questions[toIdx]) return;
+      draft.questions[toIdx].imageUrl = draft.questions[fromIdx].imageUrl;
+      draft.questions[fromIdx].imageUrl = '';
+      renderReviewExtractedQuestionsModal();
     };
 
     function renderTryOut(main) {
@@ -1690,6 +2052,7 @@
                   <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                     <span class="text-xs text-slate-500">${last ? `Skor terakhir: <strong class="text-emerald-700">${last.score}%</strong>` : 'Belum dikerjakan'}</span>
                     <div class="flex items-center gap-1.5">
+                      ${isOwner() ? `<button type="button" onclick="openReviewExistingPackage('tryout','${to.id}')" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold">Review Soal</button>` : ''}
                       ${isOwner() ? `<button type="button" onclick="confirmDeleteTryOut('${to.id}')" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
                       ${last ? `<button type="button" onclick="tryoutResultAttemptId='${last.id}';render();" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700">Pembahasan</button>` : ''}
                       <button type="button" onclick="tryoutPreviewId='${to.id}';render();" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold">Buka</button>
@@ -1727,12 +2090,21 @@
       const act = state.activeTryout; const to = state.tryouts.find(x => x.id === act.tryoutId);
       const qList = act.questionIds || to.questionIds;
       const qId = qList[act.currentIdx]; const q = getQuestion(qId);
+      const prevQId = act.currentIdx > 0 ? qList[act.currentIdx - 1] : '';
+      const nextQId = act.currentIdx < qList.length - 1 ? qList[act.currentIdx + 1] : '';
       const chosen = act.answers[qId] || null; const isDoubt = !!act.doubts[qId];
       const rem = Math.max(0, Math.floor((act.deadlineAt - Date.now()) / 1000));
       main.innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-in">
           <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100"><div><div class="text-[11px] text-slate-500">${esc(to.title)}</div><div class="text-sm font-bold">Soal ${act.currentIdx + 1} dari ${qList.length}</div></div><div id="to-timer-display" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white font-mono text-sm font-bold">${formatDuration(rem)}</div></div>
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div><div class="text-[11px] text-slate-500">${esc(to.title)}</div><div class="text-sm font-bold">Soal ${act.currentIdx + 1} dari ${qList.length}</div></div>
+              <div class="flex items-center gap-2">
+                ${isOwner() ? `<button type="button" onclick="openEditQuestionModal('${q.id}','${prevQId}','${nextQId}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold">Edit Soal</button>` : ''}
+                <div id="to-timer-display" class="px-3.5 py-1.5 rounded-xl bg-slate-900 text-white font-mono text-sm font-bold">${formatDuration(rem)}</div>
+              </div>
+            </div>
+            ${q.imageUrl ? `<div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-50"><img src="${q.imageUrl}" class="max-h-72 mx-auto object-contain" /></div>` : ''}
             <p class="text-sm sm:text-base font-medium leading-relaxed">${esc(q.stem)}</p>
             <div class="space-y-2.5">${q.options.map(opt => `<button type="button" onclick="setTryOutAnswer('${q.id}','${opt.key}')" class="w-full p-3.5 rounded-xl border text-left flex items-start gap-3 ${chosen === opt.key ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500' : 'border-slate-200 bg-white'}"><span class="w-6 h-6 rounded-lg ${chosen === opt.key ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'} text-xs font-bold flex items-center justify-center shrink-0">${opt.key}</span><span class="text-sm">${esc(opt.text)}</span></button>`).join('')}</div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
@@ -1786,14 +2158,24 @@
           <div class="space-y-4">
             ${qList.map((id, idx) => {
               const q = getQuestion(id); if (!q) return '';
+              const prevQId = idx > 0 ? qList[idx - 1] : '';
+              const nextQId = idx < qList.length - 1 ? qList[idx + 1] : '';
               const uAns = a.answers[id] || null; const ok = uAns === q.answer;
               return `
                 <div class="bg-white rounded-2xl border ${ok ? 'border-emerald-200' : 'border-rose-200'} p-5 space-y-3">
-                  <div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-800">Soal #${idx + 1}</span><span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${ok ? 'Benar' : uAns ? 'Salah' : 'Tidak Dijawab'}</span></div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-800">Soal #${idx + 1}</span>
+                    <div class="flex items-center gap-2">
+                      ${isOwner() ? `<button type="button" onclick="openEditQuestionModal('${q.id}','${prevQId}','${nextQId}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold">Edit Soal</button>` : ''}
+                      <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${ok ? 'Benar' : uAns ? 'Salah' : 'Tidak Dijawab'}</span>
+                    </div>
+                  </div>
+                  ${q.imageUrl ? `<img src="${q.imageUrl}" class="max-h-60 rounded-lg border border-slate-200 object-contain" />` : ''}
                   <p class="text-sm text-slate-900 font-medium">${esc(q.stem)}</p>
                   <div class="flex flex-wrap gap-2 text-xs"><span class="px-2.5 py-1 rounded-lg bg-slate-100">Jawaban Anda: <strong>${uAns || '-'}</strong></span><span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800">Kunci: <strong>${q.answer}</strong></span></div>
                   <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-700 space-y-1.5">
                     <div><strong>Pembahasan:</strong> ${esc(q.explanation || '')}</div>
+                    ${renderOptionExplanationsHtml(q)}
                     <div><strong>Referensi:</strong> ${esc(q.reference || 'ATLS Student Course Manual ed. 10 (2018)')}</div>
                   </div>
                 </div>
@@ -1813,7 +2195,6 @@
 
       main.innerHTML = `
         <div class="max-w-2xl space-y-5 animate-in">
-          <!-- Pilihan Tema Warna -->
           <div class="bg-white rounded-2xl border border-slate-200 p-6">
             <h3 class="text-sm font-bold text-slate-900 mb-1">Tema Warna Aplikasi</h3>
             <p class="text-xs text-slate-500 mb-4">Pilih warna favoritmu untuk tampilan dashboard dan seluruh halaman.</p>
@@ -1839,7 +2220,6 @@
           <div class="bg-white rounded-2xl border border-slate-200 p-6">
             <h3 class="text-sm font-bold text-slate-900 mb-5">Profil Pengguna</h3>
             <form id="form-profile" class="space-y-4">
-              <!-- Foto Profil -->
               <div class="flex flex-col sm:flex-row sm:items-center gap-4 pb-4 border-b border-slate-100">
                 <div id="prof-avatar-preview" class="w-16 h-16 rounded-full bg-brand-600 text-white font-bold text-xl flex items-center justify-center overflow-hidden shrink-0 border border-slate-200">
                   ${u.avatarUrl ? `<img src="${esc(u.avatarUrl)}" alt="Foto Profil" class="w-full h-full object-cover" />` : esc(initials)}
